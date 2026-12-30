@@ -27,6 +27,18 @@ h1, h2, h3, summary b { font-family: Quicksand, system-ui, sans-serif; font-weig
 #zoom button { width: 44px; height: 44px; border-radius: 6px; background: #fff; color: var(--ink); font-size: 24px; line-height: 1; box-shadow: 0 2px 6px #0003; display: grid; place-items: center; }
 #zoom svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 
+/* Mystery */
+#globe { position: absolute; inset: 0; width: 100%; height: 100%; }
+#map.round { background: #d6e9f2; }
+#guesses h2 { margin: 0 0 8px; font-size: 20px; }
+#guesses ol { list-style: none; margin: 0; padding: 0; }
+#guesses li button { display: grid; grid-template-columns: 14px 20px minmax(0, 1fr) auto; align-items: center; min-height: 40px; border-top: 1px solid rgb(16 32 43 / .15); }
+#guesses li img { margin: 0; }
+#guesses li i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(16 32 43 / .5); }
+#guesses li.answer { font-weight: 700; }
+#scale { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 14px; }
+#scale i { flex: 1; height: 12px; border-radius: 6px; border: 1px solid rgb(16 32 43 / .3); }
+
 /* Modes and questions */
 #who { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 16px; border-radius: 6px; background: rgb(16 32 43 / .08); }
 #player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,7 +100,7 @@ footer a { color: inherit; }
 @media (max-width: 899px) {
   main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px 16px; }
   #panel { display: contents; }
-  header { order: 1; } #who { order: 2; } #play { order: 3; } #map { order: 4; } #regions { order: 5; } footer { order: 6; }
+  header { order: 1; } #who { order: 2; } #play { order: 3; } #map { order: 4; } #regions, #guesses { order: 5; } footer { order: 6; }
   #flag, #shape { width: 150px; }
   #shape { height: 130px; }
   h1 { font-size: 26px; } h1 img { width: 28px; height: 28px; }
@@ -112,11 +124,13 @@ dialog form button { flex: 1; }
 #start h2 { text-align: left; font-size: 34px; }
 #start-form { display: grid; gap: 12px; align-content: start; margin: 0; }
 #start-form > label[for] { font-weight: 700; margin-bottom: -6px; }
-fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 8px; font-weight: 700; }
 fieldset label { cursor: pointer; }
+fieldset label:last-child { grid-column: 1 / -1; }
+fieldset label span { height: 100%; }
 fieldset input { position: absolute; opacity: 0; }
-fieldset span { display: block; padding: 10px 14px; border: 2px solid #ccd6dd; border-radius: 6px; font-size: 14px; }
+fieldset span { display: block; padding: 7px 14px; border: 2px solid #ccd6dd; border-radius: 6px; font-size: 14px; }
 fieldset b { display: block; font: 700 18px Quicksand, system-ui, sans-serif; }
 fieldset :checked + span { border-color: var(--title); background: #e8f7ee; }
 fieldset :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -126,6 +140,7 @@ fieldset :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 
 #name { height: 46px; padding: 0 14px; border: 2px solid #8a99a3; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
 .note { margin: 0; font-size: 14px; color: #44545f; }
 .board h3 { margin: 0 0 8px; text-align: left; }
+#go:disabled { background: #6d7c86; cursor: default; }
 .board ol { list-style: none; margin: 0; padding: 0; max-height: 400px; overflow-y: auto; }
 .board li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 68px; gap: 8px; padding: 8px 6px; border-top: 1px solid #e3e9ed; font-variant-numeric: tabular-nums; }
 .board li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

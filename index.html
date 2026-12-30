@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Worldale</title>
-<meta name="claude:search" content="Worldale is a geography quiz game with four separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, or name the country from its outline. Players enter a name and scores go on a leaderboard, or they can practice with a button that shows the answer. Each correct country turns green on a zoomable world map and gets its name written on it. Similar to Geogger and Sporcle country quizzes.">
+<meta name="claude:search" content="Worldale is a geography quiz game with five separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, name the country from its outline, or find a daily mystery country on a spinning globe with hot and cold colors. Players enter a name and scores go on a leaderboard, or they can practice with a button that shows the answer. Each correct country turns green on a zoomable world map and gets its name written on it. Similar to Geogger and Sporcle country quizzes.">
 <meta name="description" content="Name every country, flag, capital and outline in the world and watch each one get labeled on the map.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Worldale">
@@ -17,6 +17,7 @@
 <body>
 <main>
   <section id="map" aria-label="World map">
+    <canvas id="globe" aria-hidden="true" hidden></canvas>
     <svg id="shapes" aria-hidden="true"><g id="world"></g></svg>
     <div id="labels"></div>
     <div id="zoom">
@@ -56,12 +57,17 @@
       <div id="suggest" hidden></div>
     </div>
     <div id="regions"></div>
+    <section id="guesses" hidden aria-labelledby="guesses-title">
+      <h2 id="guesses-title">Your guesses, closest first</h2>
+      <ol></ol>
+      <p id="scale"><span>Far</span><i></i><span>Close</span></p>
+    </section>
     <footer>
       <button type="button" id="give-up">Give Up</button>
       <p>Names and scores on the leaderboard can be seen by anyone who plays.</p>
       <p>The definition of a country can vary based on history, politics and culture. This quiz counts the 193 United Nations member states, the 2 United Nations observer states, and 2 partially recognized states. Shapes leaves out the 29 smallest, whose outlines are too simple to tell apart. Borders come from the map source and are not a political statement.</p>
       <p>English names are used, and many local names and older names are accepted too. Some countries have more than one capital, or a disputed one, so any of the usual answers counts.</p>
-      <p>Map from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Country data from <a href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Flags from <a href="https://github.com/lipis/flag-icons">flag-icons</a> (MIT). Inspired by <a href="https://www.geogger.com/">Geogger</a>.</p>
+      <p>Map from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Country data from <a href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Flags from <a href="https://github.com/lipis/flag-icons">flag-icons</a> (MIT). Inspired by <a href="https://www.geogger.com/">Geogger</a> and <a href="https://globle-game.com/">Globle</a>.</p>
     </footer>
   </div>
 </main>
@@ -76,11 +82,12 @@
         <label><input type="radio" name="game" value="flags"><span><b>Flags</b>Name the country for each flag</span></label>
         <label><input type="radio" name="game" value="capitals"><span><b>Capitals</b>Name each country’s capital city</span></label>
         <label><input type="radio" name="game" value="shapes"><span><b>Shapes</b>Name the country from its outline</span></label>
+        <label><input type="radio" name="game" value="mystery"><span><b>Mystery</b>Find the hidden country, hot or cold</span></label>
       </fieldset>
       <label for="name">Your name</label>
       <input id="name" maxlength="20" required placeholder="Shown on the leaderboard" autocapitalize="words" spellcheck="false" enterkeyhint="go">
       <label id="practice-row"><input type="checkbox" id="practice"><span><b>Practice mode</b>A button shows you the answer. No clock and no leaderboard.</span></label>
-      <button class="blue">Start</button>
+      <button class="blue" id="go">Start</button>
       <p class="note" id="start-note">The clock starts right away and keeps running until you finish or give up. You can play one game at a time.</p>
     </form>
     <section class="board" aria-live="polite"></section>
@@ -101,6 +108,7 @@
 <script src="config.js"></script>
 <script src="leaderboard.js"></script>
 <script src="data.js"></script>
+<script src="globe.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

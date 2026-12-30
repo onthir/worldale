@@ -1,4 +1,4 @@
-// Leaderboards: most correct answers first, then the fastest time.
+// Leaderboards: most correct answers first, then the fastest time. In Mystery, "correct" is the number of guesses and fewer is better.
 // Shared through Firestore when config.js names a project, otherwise kept on this device.
 {
   const project = window.WORLDALE?.project || '';
@@ -53,7 +53,7 @@
     // Resolves to true once the score is on the board, false if it was refused. Rejects if it has to wait.
     async add(mode, name, correct, ms) {
       ms = Math.min(MAX_MS, Math.max(0, Math.round(ms)));
-      const s = { id: newId(), mode, name, player: me, correct, ms, rank: correct * (MAX_MS + 1) + MAX_MS - ms };
+      const s = { id: newId(), mode, name, player: me, correct, ms, rank: (mode.startsWith('mystery') ? 198 - correct : correct) * (MAX_MS + 1) + MAX_MS - ms };
       if (!project) {
         write(`worldale-board-${mode}`, best([...read(`worldale-board-${mode}`, []), { ...s, player: name.toLowerCase() }]).slice(0, 50));
         return true;
