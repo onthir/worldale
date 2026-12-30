@@ -2,12 +2,15 @@
   const { w: W, h: H, other, countries } = window.WORLD;
   const $ = id => document.getElementById(id);
   const byId = new Map(countries.map(c => [c.id, c]));
-  const TOTAL = countries.length;
   const MODES = {
     countries: { tagline: 'Name every country in the world', hint: 'Country name', label: 'Guess a country', noun: 'countries', title: 'Countries' },
     flags: { tagline: 'Name the country for every flag', hint: 'Country name', label: 'Which country has this flag?', noun: 'flags', title: 'Flags', asks: true },
     capitals: { tagline: 'Name every capital city', hint: 'Capital city', label: 'Name the capital', noun: 'capitals', title: 'Capitals', asks: true },
+    shapes: { tagline: 'Name the country from its outline', hint: 'Country name', label: 'Which country has this shape?', noun: 'shapes', title: 'Shapes', asks: true },
   };
+  // The countries each game asks about. Shapes leaves out tiny ones, whose outlines are only a few points.
+  for (const m in MODES) MODES[m].pool = new Set(countries.filter(c => m !== 'shapes' || c.area >= 2).map(c => c.id));
+  const totalOf = m => MODES[m].pool.size;
   // Names that need "the" in a sentence.
   const THE = new Set(['AE', 'BS', 'CD', 'CF', 'CG', 'DO', 'GB', 'GM', 'KM', 'MH', 'MV', 'NL', 'PH', 'SB', 'SC', 'US']);
   const inText = c => (THE.has(c.id) ? 'the ' : '') + c.name;
@@ -50,7 +53,7 @@
     return one[b.length];
   }
   // What a typed answer means: exact, fixed (one slip, only one possibility), or a few close suggestions.
-  // It looks only at what was typed, so it never hints at the answer to a flag or capital question.
+  // It looks only at what was typed, so it never hints at the answer to a question.
   function understand(text, names) {
     if (names.has(text)) return { ids: names.get(text) };
     const max = text.length < 4 ? 0 : text.length < 5 ? 1 : text.length < 8 ? 2 : 3;
@@ -79,14 +82,15 @@
   };
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* saving is blocked */ } };
   const recall = k => { try { return localStorage.getItem(k); } catch { return null; } };
-  const everyone = () => shuffled(countries.map(c => c.id));
-  const idle = () => ({ mode: 'countries', name: '', start: 0, end: 0, over: false, found: [], queue: everyone() });
+  const everyone = m => shuffled([...MODES[m].pool]);
+  const idle = () => ({ mode: 'countries', name: '', start: 0, end: 0, over: false, found: [], queue: [] });
   function load() {
     try {
       const s = JSON.parse(recall(GAME));
       if (!s || !Object.hasOwn(MODES, s.mode) || !(s.start > 0) || !Array.isArray(s.found)) return idle();
-      const found = [...new Set(s.found)].filter(id => byId.has(id));
-      const queue = [...new Set([...(Array.isArray(s.queue) ? s.queue : []), ...everyone()])].filter(id => byId.has(id) && !found.includes(id));
+      const { pool } = MODES[s.mode];
+      const found = [...new Set(s.found)].filter(id => pool.has(id));
+      const queue = [...new Set([...(Array.isArray(s.queue) ? s.queue : []), ...everyone(s.mode)])].filter(id => pool.has(id) && !found.includes(id));
       return { mode: s.mode, name: String(s.name), start: s.start, end: s.end || 0, over: !!s.over, found, queue };
     } catch { return idle(); }
   }
@@ -94,6 +98,28 @@
   const playing = () => game.start > 0 && !game.over;
   const target = () => (MODES[mode].asks && playing() ? byId.get(game.queue[0]) : null);
   const save = () => store(GAME, JSON.stringify(game));
+
+  // The outline of a country's mainland and nearby islands, without far away territories, and the box it fits in.
+  function outline(c) {
+    const rings = c.d.split('M').filter(Boolean).map(d => {
+      const p = d.replace('Z', '').split('L').map(q => q.split(',').map(Number));
+      const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+      const area = Math.abs(p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+      return { d: `M${d}`, area, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+    }).sort((a, b) => b.area - a.area);
+    const main = rings[0], reach = c.size * 0.3, keep = [main];
+    let box = main.box, rest = rings.slice(1).filter(r => r.area > main.area * 0.002), found;
+    do {
+      found = rest.find(({ box: b }) => Math.max(b[0] - box[2], box[0] - b[2], b[1] - box[3], box[1] - b[3]) < reach);
+      if (found) {
+        const b = found.box;
+        keep.push(found);
+        rest = rest.filter(r => r !== found);
+        box = [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])];
+      }
+    } while (found);
+    return { d: keep.map(r => r.d).join(''), box };
+  }
 
   // ---------- Build the page ----------
   const svgPath = (d, cls) => {
@@ -133,7 +159,7 @@
       box.open = true;
       box.innerHTML = `<summary><b>${name}</b><span></span></summary><ul></ul>`;
       col.append(box);
-      regions[name] = { count: box.querySelector('span'), list: box.querySelector('ul'), total: countries.filter(c => c.region === name).length };
+      regions[name] = { count: box.querySelector('span'), list: box.querySelector('ul') };
     }
     $('regions').append(col);
   }
@@ -197,11 +223,11 @@
   function draw() {
     $('world').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
     const have = new Set(game.found), a = clear(), vw = a.left + a.w, taken = [];
-    // The flag quiz must not show where its answer is.
+    // The flag and shape quizzes must not show where the answer is.
     const asked = mode === 'capitals' ? target() : null;
     const first = [...(asked ? [asked.id] : []), ...pinned];
     const rank = c => { const i = first.indexOf(c.id); return i < 0 ? first.length : i; };
-    const shown = countries.filter(c => game.over || have.has(c.id) || c === asked)
+    const shown = countries.filter(c => (game.over && MODES[mode].pool.has(c.id)) || have.has(c.id) || c === asked)
       .sort((p, q) => rank(p) - rank(q) || q.area - p.area);
     const hidden = new Set(countries);
     const hits = b => taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
@@ -241,7 +267,7 @@
   // ---------- Panel ----------
   function render() {
     const { found, over } = game, have = new Set(found), t = target(), m = MODES[mode];
-    $('score').textContent = `${found.length} / ${TOTAL}`;
+    $('score').textContent = `${found.length} / ${totalOf(mode)}`;
     $('tagline').textContent = m.tagline;
     $('player').textContent = game.name;
     $('who').hidden = !game.start;
@@ -250,10 +276,16 @@
     $('guess-label').textContent = m.label;
     $('ask').hidden = !t;
     if (t) {
-      if ($('flag').getAttribute('src') !== t.flag) $('flag').src = t.flag;
+      if (mode === 'shapes') $('flag').removeAttribute('src');
+      else if ($('flag').getAttribute('src') !== t.flag) $('flag').src = t.flag;
       $('flag').alt = mode === 'flags' ? 'The flag to guess' : '';
-      $('ask').className = mode === 'capitals' ? 'small' : '';
-      if (mode === 'flags') $('question').textContent = 'Which country has this flag?';
+      $('ask').className = mode === 'capitals' ? 'small' : mode;
+      if (mode === 'shapes') {
+        const { d, box: [x0, y0, x1, y1] } = outline(t);
+        $('shape').setAttribute('viewBox', `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+        $('shape').firstChild.setAttribute('d', d);
+      }
+      if (mode !== 'capitals') $('question').textContent = m.label;
       else {
         const b = document.createElement('b');
         b.textContent = t.name;
@@ -261,16 +293,16 @@
       }
       $('skip').hidden = game.queue.length < 2;
       $('where').hidden = mode !== 'capitals';
-      if (game.queue[1]) new Image().src = byId.get(game.queue[1]).flag; // ready before it is needed
+      if (mode !== 'shapes' && game.queue[1]) new Image().src = byId.get(game.queue[1]).flag; // ready before it is needed
     }
     $('form').hidden = $('give-up').hidden = !playing();
     $('new').hidden = !over;
-    for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? 'found' : over ? 'missed' : mode === 'capitals' && c === t ? 'target' : '');
+    for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? 'found' : !m.pool.has(c.id) ? 'other' : over ? 'missed' : mode === 'capitals' && c === t ? 'target' : '');
     const newest = [...found].reverse().map(id => byId.get(id));
     for (const [name, r] of Object.entries(regions)) {
       const mine = newest.filter(c => c.region === name);
-      const rest = over ? countries.filter(c => c.region === name && !have.has(c.id)) : [];
-      r.count.textContent = `${mine.length}/${r.total}`;
+      const rest = over ? countries.filter(c => c.region === name && m.pool.has(c.id) && !have.has(c.id)) : [];
+      r.count.textContent = `${mine.length}/${countries.filter(c => c.region === name && m.pool.has(c.id)).length}`;
       r.list.replaceChildren(...[...rest, ...mine].map(c => {
         const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span'), img = new Image(20, 15);
         if (!have.has(c.id)) li.className = 'missed';
@@ -308,7 +340,7 @@
     game.queue = game.queue.filter(id => id !== c.id);
     pinned = [c.id];
     say(text, true);
-    if (game.found.length === TOTAL) return finish();
+    if (game.found.length === totalOf(mode)) return finish();
     save();
     render();
     reveal();
@@ -321,9 +353,9 @@
       if (ids.has(t.id)) return correct(t, `Correct! ${t.capital} is the capital of ${inText(t)}.`);
       return say(`${note}${named.capital} is not the capital of ${inText(t)}. Give it another try!`);
     }
-    if (mode === 'flags') {
-      if (id === t.id) return correct(t, `Correct! That was the flag of ${inText(t)}.`);
-      if (TWINS[t.id] === id) return say(`So close! The flag of ${inText(named)} looks almost the same. Which other country is it?`);
+    if (mode !== 'countries') {
+      if (id === t.id) return correct(t, `Correct! That was ${mode === 'flags' ? 'the flag' : 'the shape'} of ${inText(t)}.`);
+      if (mode === 'flags' && TWINS[t.id] === id) return say(`So close! The flag of ${inText(named)} looks almost the same. Which other country is it?`);
       return say(`${note}Not ${inText(named)}. Give it another try!`);
     }
     if (game.found.includes(id)) { $('guess').value = ''; pinned = [id]; redraw(); return say(`${named.name} is already guessed!`); }
@@ -389,7 +421,7 @@
     const list = document.createElement('ol');
     rows.slice(0, 20).forEach((r, i) => {
       const li = document.createElement('li');
-      for (const text of [i + 1, r.name, `${r.correct}/${TOTAL}`, time(r.ms)]) {
+      for (const text of [i + 1, r.name, `${r.correct}/${totalOf(m)}`, time(r.ms)]) {
         const cell = document.createElement('span');
         cell.textContent = text;
         li.append(cell);
@@ -407,10 +439,10 @@
     game.end = Date.now();
     pinned = [];
     const { name, found } = game, m = mode, ms = elapsed(), n = found.length;
-    say(`You named ${n} of ${TOTAL} ${MODES[m].noun} in ${time(ms)}.`, true);
+    say(`You named ${n} of ${totalOf(m)} ${MODES[m].noun} in ${time(ms)}.`, true);
     save(); render();
     $('panel').scrollTop = 0;
-    $('result-title').textContent = n === TOTAL ? 'You named them all!' : `Well played, ${name}!`;
+    $('result-title').textContent = n === totalOf(m) ? 'You named them all!' : `Well played, ${name}!`;
     $('result-text').textContent = $('message').textContent;
     $('result-place').textContent = n ? 'Saving your score…' : 'Get at least one right to join the leaderboard.';
     $('result').returnValue = 'map';
@@ -451,7 +483,7 @@
     if (other.start && !other.over) return location.reload();
     store('worldale-name', name);
     mode = chosen();
-    game = { mode, name, start: Date.now(), end: 0, over: false, found: [], queue: everyone() };
+    game = { mode, name, start: Date.now(), end: 0, over: false, found: [], queue: everyone(mode) };
     pinned = [];
     $('guess').value = '';
     say(''); save();

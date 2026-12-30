@@ -15,5 +15,5 @@ The project ID is public by design. The rules only let the game read scores and 
 
 ## Good to know
 
-* To remove a score, delete its document in the Firebase console under `scores_countries`, `scores_flags` or `scores_capitals`.
+* To remove a score, delete its document in the Firebase console under `scores_countries`, `scores_flags`, `scores_capitals` or `scores_shapes`.
 * The game runs in the player's browser, so a determined person could still send a fake score. The rules block impossible ones, such as more than 197 correct or two answers a second.

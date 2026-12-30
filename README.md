@@ -1,10 +1,11 @@
 # Worldale
 
-Three separate timed games about the same 197 countries. Enter a name, pick a game and climb its leaderboard. Each correct answer turns green and gets labeled on the map.
+Four separate timed games about the countries of the world. Enter a name, pick a game and climb its leaderboard. Each correct answer turns green and gets labeled on the map.
 
 * **Countries**: name every country in the world
 * **Flags**: name the country for each flag
 * **Capitals**: name each capital city
+* **Shapes**: name the country from its outline (168 countries, without the smallest ones)
 
 Play: https://onthir.github.io/worldale/
 

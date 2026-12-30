@@ -36,6 +36,9 @@ h1, h2, h3, summary b { font-family: Quicksand, system-ui, sans-serif; font-weig
 #ask { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
 #ask > div { flex: 1; }
 #flag { flex: none; width: 190px; aspect-ratio: 4 / 3; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px #0003, 0 4px 10px #0003; }
+#shape { flex: none; width: 190px; height: 160px; padding: 10px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px #0003, 0 4px 10px #0003; }
+#shape path { fill: var(--title); }
+#ask.shapes #flag, #ask:not(.shapes) #shape { display: none; }
 #ask.small #flag { width: 96px; }
 #question { margin: 0 0 10px; font-size: 18px; line-height: 1.35; overflow-wrap: break-word; }
 #ask button { margin: 0 4px 4px 0; min-height: 44px; padding: 0 14px; border-radius: 6px; background: #fff; color: var(--ink); box-shadow: 0 1px 4px #0003; }
@@ -85,7 +88,8 @@ footer a { color: inherit; }
   main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px 16px; }
   #panel { display: contents; }
   header { order: 1; } #who { order: 2; } #play { order: 3; } #map { order: 4; } #regions { order: 5; } footer { order: 6; }
-  #flag { width: 150px; }
+  #flag, #shape { width: 150px; }
+  #shape { height: 130px; }
   h1 { font-size: 26px; } h1 img { width: 28px; height: 28px; }
   header p { font-size: 16px; }
   #map { height: min(62vw, 50vh); min-height: 240px; border-radius: 6px; }
