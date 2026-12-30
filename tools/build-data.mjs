@@ -1,6 +1,6 @@
-// Generates data.js (map shapes, names and accepted spellings). Run: npm install && npm run data
+// Generates data.js (map shapes, names, capitals and accepted spellings) and the flags folder. Run: npm install && npm run data
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { feature, merge } from 'topojson-client';
 import { geoPath } from 'd3-geo';
 import { geoMiller } from 'd3-geo-projection';
@@ -26,6 +26,32 @@ const extra = {
   KP: ['N Korea'], KR: ['S Korea'], SS: ['S Sudan'], ZA: ['S Africa'],
 };
 const vague = new Set(['SA', 'Thai', 'Swiss', 'Island', 'the Abode of Peace', 'Prathet']);
+
+// Capitals: the first name is shown, every name is accepted. Overrides fix or extend the source data.
+const capitals = {
+  AG: ["Saint John's"], AE: ['Abu Dhabi'], BI: ['Gitega'], BJ: ['Porto-Novo', 'Cotonou'],
+  BN: ['Bandar Seri Begawan', 'BSB'], BO: ['Sucre', 'La Paz'], CI: ['Yamoussoukro'], CN: ['Beijing', 'Peking'],
+  CO: ['Bogotá', 'Santa Fe de Bogota'], CL: ['Santiago', 'Santiago de Chile'], CV: ['Praia', 'Cidade da Praia'],
+  CY: ['Nicosia', 'Lefkosia', 'Lefkosa'], DJ: ['Djibouti', 'Djibouti City'], DK: ['Copenhagen', 'Kobenhavn'],
+  DZ: ['Algiers', 'Alger'], ER: ['Asmara', 'Asmera'], FM: ['Palikir'], GD: ["Saint George's"],
+  GQ: ['Ciudad de la Paz', 'Malabo', 'Oyala', 'Djibloho', 'City of Peace'], GT: ['Guatemala City', 'Ciudad de Guatemala', 'Guatemala'],
+  ID: ['Jakarta', 'Djakarta'], IL: ['Jerusalem', 'Tel Aviv'], IN: ['New Delhi', 'Delhi'], IT: ['Rome', 'Roma'],
+  KG: ['Bishkek'], KI: ['South Tarawa', 'Tarawa', 'Bairiki'], KW: ['Kuwait City', 'Kuwait'], KZ: ['Astana', 'Nur-Sultan'],
+  LK: ['Sri Jayawardenepura Kotte', 'Kotte', 'Sri Jayawardenapura Kotte', 'Sri Jayewardenepura Kotte', 'Colombo'], LU: ['Luxembourg', 'Luxembourg City'],
+  MC: ['Monaco', 'Monaco Ville'], MD: ['Chișinău', 'Kishinev'], MM: ['Naypyidaw', 'Nay Pyi Taw', 'Naypyitaw'],
+  MN: ['Ulaanbaatar', 'Ulan Bator'], MX: ['Mexico City', 'Ciudad de Mexico', 'CDMX'], MY: ['Kuala Lumpur', 'KL', 'Putrajaya'],
+  NL: ['Amsterdam', 'The Hague'], NR: ['Yaren', 'Yaren District'], PA: ['Panama City', 'Ciudad de Panama', 'Panama'],
+  PS: ['Ramallah', 'East Jerusalem', 'Jerusalem'], PT: ['Lisbon', 'Lisboa'], PW: ['Ngerulmud', 'Melekeok'],
+  RO: ['Bucharest', 'Bucuresti'], RS: ['Belgrade', 'Beograd'], RU: ['Moscow', 'Moskva'], SG: ['Singapore', 'Singapore City'],
+  SM: ['San Marino', 'City of San Marino', 'San Marino City'], ST: ['São Tomé'], SZ: ['Mbabane', 'Lobamba'],
+  AT: ['Vienna', 'Wien'], BE: ['Brussels', 'Bruxelles', 'Brussel'], CH: ['Bern', 'Berne'], CZ: ['Prague', 'Praha'],
+  GR: ['Athens', 'Athina'], IR: ['Tehran', 'Teheran'], PL: ['Warsaw', 'Warszawa'], CU: ['Havana', 'La Habana'],
+  TL: ['Dili'], TM: ['Ashgabat', 'Ashkhabad'], TT: ['Port of Spain'], TZ: ['Dodoma'],
+  UA: ['Kyiv', 'Kiev'], US: ['Washington, D.C.', 'Washington', 'Washington District of Columbia'],
+  VA: ['Vatican City', 'Vatican'], WS: ['Apia'], XK: ['Pristina', 'Prishtina'], YE: ["Sana'a", 'Aden'],
+  ZA: ['Pretoria', 'Cape Town', 'Bloemfontein', 'Tshwane'], KP: ['Pyongyang'], TD: ["N'Djamena"], VN: ['Hanoi', 'Ha Noi'],
+  MV: ['Malé'], NP: ['Kathmandu', 'Katmandu'], ET: ['Addis Ababa', 'Addis Abeba'], SO: ['Mogadishu', 'Muqdisho'], IS: ['Reykjavik'],
+};
 
 // Areas the source map draws separately, joined to the country they are listed under in this quiz.
 const joins = { Somaliland: '706', 'N. Cyprus': '196' };
@@ -61,6 +87,8 @@ function anchor(d) {
   return { at: [p[0], p[1]].map(n => +n.toFixed(2)), size: +Math.max(w, h).toFixed(2), area: +area(big).toFixed(2) };
 }
 
+const flagDir = new URL('../flags/', import.meta.url);
+mkdirSync(flagDir, { recursive: true });
 const out = countries.map(c => {
   let shape;
   if (c.cca2 === 'TV') {
@@ -74,7 +102,8 @@ const out = countries.map(c => {
   const names = [c.name.common, c.name.official, ...c.altSpellings.slice(1),
     ...Object.values(c.name.native || {}).flatMap(n => [n.common]), ...(extra[c.cca2] || [])]
     .filter(n => n && !vague.has(n));
-  return { id: c.cca2, name: c.name.common, region: c.region, names: [...new Set(names)].slice(1), ...anchor(d), d };
+  copyFileSync(require.resolve(`flag-icons/flags/4x3/${c.cca2.toLowerCase()}.svg`), new URL(`${c.cca2.toLowerCase()}.svg`, flagDir));
+  return { id: c.cca2, name: c.name.common, region: c.region, names: [...new Set(names)].slice(1), capitals: capitals[c.cca2] || c.capital, ...anchor(d), d };
 }).sort((a, b) => a.name.localeCompare(b.name));
 
 writeFileSync(new URL('../data.js', import.meta.url),
