@@ -31,6 +31,7 @@ h1, h2, h3, summary b { font-family: Quicksand, system-ui, sans-serif; font-weig
 #who { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 16px; border-radius: 6px; background: rgb(16 32 43 / .08); }
 #player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+#show { display: block; min-height: 44px; margin-top: 12px; padding: 0 16px; border-radius: 6px; background: #ffd23f; color: #3b2d00; font-weight: 700; box-shadow: 0 1px 4px #0003; }
 #suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
 #suggest button { min-height: 44px; padding: 0 14px; border-radius: 6px; background: #fff; color: #17703f; font-weight: 700; box-shadow: 0 1px 4px #0003; }
 #ask { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
@@ -110,7 +111,7 @@ dialog form button { flex: 1; }
 #start { width: min(860px, calc(100vw - 32px)); }
 #start h2 { text-align: left; font-size: 34px; }
 #start-form { display: grid; gap: 12px; align-content: start; margin: 0; }
-#start-form > label { font-weight: 700; margin-bottom: -6px; }
+#start-form > label[for] { font-weight: 700; margin-bottom: -6px; }
 fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 8px; font-weight: 700; }
 fieldset label { cursor: pointer; }
@@ -119,6 +120,9 @@ fieldset span { display: block; padding: 10px 14px; border: 2px solid #ccd6dd; b
 fieldset b { display: block; font: 700 18px Quicksand, system-ui, sans-serif; }
 fieldset :checked + span { border-color: var(--title); background: #e8f7ee; }
 fieldset :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+#practice-row { display: flex; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; font-size: 14px; }
+#practice-row b { display: block; font-size: 16px; }
+#practice { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--title); }
 #name { height: 46px; padding: 0 14px; border: 2px solid #8a99a3; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
 .note { margin: 0; font-size: 14px; color: #44545f; }
 .board h3 { margin: 0 0 8px; text-align: left; }

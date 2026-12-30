@@ -74,7 +74,7 @@
   }
 
   // ---------- State ----------
-  // One game at a time: mode, player name, start and end time, found (ids, oldest first), queue (ids still to ask, current one first).
+  // One game at a time: mode, player name, practice, shown (the answer revealed in practice), start and end time, found (ids, oldest first), queue (ids still to ask, current one first).
   const GAME = 'worldale-game';
   const shuffled = ids => {
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
@@ -83,7 +83,7 @@
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* saving is blocked */ } };
   const recall = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const everyone = m => shuffled([...MODES[m].pool]);
-  const idle = () => ({ mode: 'countries', name: '', start: 0, end: 0, over: false, found: [], queue: [] });
+  const idle = () => ({ mode: 'countries', name: '', practice: false, shown: null, start: 0, end: 0, over: false, found: [], queue: [] });
   function load() {
     try {
       const s = JSON.parse(recall(GAME));
@@ -91,12 +91,14 @@
       const { pool } = MODES[s.mode];
       const found = [...new Set(s.found)].filter(id => pool.has(id));
       const queue = [...new Set([...(Array.isArray(s.queue) ? s.queue : []), ...everyone(s.mode)])].filter(id => pool.has(id) && !found.includes(id));
-      return { mode: s.mode, name: String(s.name), start: s.start, end: s.end || 0, over: !!s.over, found, queue };
+      return { mode: s.mode, name: String(s.name), practice: !!s.practice, shown: s.practice && queue.includes(s.shown) ? s.shown : null, start: s.start, end: s.end || 0, over: !!s.over, found, queue };
     } catch { return idle(); }
   }
   let game = load(), mode = game.mode;
   const playing = () => game.start > 0 && !game.over;
   const target = () => (MODES[mode].asks && playing() ? byId.get(game.queue[0]) : null);
+  // The country highlighted on the map: an answer shown in practice, or the one a capital question is about.
+  const marked = () => (playing() && game.shown ? byId.get(game.shown) : mode === 'capitals' ? target() : null);
   const save = () => store(GAME, JSON.stringify(game));
 
   // The outline of a country's mainland and nearby islands, without far away territories, and the box it fits in.
@@ -223,8 +225,8 @@
   function draw() {
     $('world').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
     const have = new Set(game.found), a = clear(), vw = a.left + a.w, taken = [];
-    // The flag and shape quizzes must not show where the answer is.
-    const asked = mode === 'capitals' ? target() : null;
+    // The flag and shape quizzes must not show where the answer is, until practice reveals it.
+    const asked = marked();
     const first = [...(asked ? [asked.id] : []), ...pinned];
     const rank = c => { const i = first.indexOf(c.id); return i < 0 ? first.length : i; };
     const shown = countries.filter(c => (game.over && MODES[mode].pool.has(c.id)) || have.has(c.id) || c === asked)
@@ -292,12 +294,15 @@
         $('question').replaceChildren(`What is the capital of ${THE.has(t.id) ? 'the ' : ''}`, b, '?');
       }
       $('skip').hidden = game.queue.length < 2;
+      $('skip').textContent = game.shown ? 'Next' : 'Skip';
       $('where').hidden = mode !== 'capitals';
       if (mode !== 'shapes' && game.queue[1]) new Image().src = byId.get(game.queue[1]).flag; // ready before it is needed
     }
     $('form').hidden = $('give-up').hidden = !playing();
     $('new').hidden = !over;
-    for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? 'found' : !m.pool.has(c.id) ? 'other' : over ? 'missed' : mode === 'capitals' && c === t ? 'target' : '');
+    $('show').hidden = !(playing() && game.practice && !(t && game.shown));
+    $('show').textContent = t ? 'Show answer' : 'Show me a country';
+    for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? 'found' : !m.pool.has(c.id) ? 'other' : over ? 'missed' : c === marked() ? 'target' : '');
     const newest = [...found].reverse().map(id => byId.get(id));
     for (const [name, r] of Object.entries(regions)) {
       const mine = newest.filter(c => c.region === name);
@@ -326,9 +331,9 @@
   }
   const say = (text, good) => { $('suggest').hidden = true; $('message').textContent = text; $('message').className = good ? 'good' : ''; };
 
-  // In the capitals quiz, bring the country being asked about into view if you have zoomed away from it.
+  // Bring the highlighted country into view if you have zoomed away from it.
   function reveal() {
-    const t = mode === 'capitals' && target();
+    const t = marked();
     if (!t) return;
     const a = clear(), x = t.at[0] * view.k + view.x, y = t.at[1] * view.k + view.y;
     if (x > a.left + 20 && x < a.left + a.w - 20 && y > 20 && y < a.h - 20) return;
@@ -338,6 +343,7 @@
     $('guess').value = '';
     game.found.push(c.id);
     game.queue = game.queue.filter(id => id !== c.id);
+    if (target() || game.shown === c.id || !game.queue.length) game.shown = null;
     pinned = [c.id];
     say(text, true);
     if (game.found.length === totalOf(mode)) return finish();
@@ -383,15 +389,39 @@
     }));
   };
   $('guess').oninput = () => say('');
+  // Practice only. A shown answer counts once it is typed, otherwise the question comes back later.
+  $('show').onclick = () => {
+    if (!playing() || !game.practice) return;
+    const t = target();
+    if (t) game.shown = t.id;
+    else {
+      const rest = game.queue.filter(id => id !== game.shown);
+      if (rest.length) game.shown = rest[Math.floor(Math.random() * rest.length)];
+    }
+    const c = byId.get(game.shown);
+    $('guess').value = '';
+    say(mode === 'capitals' ? `The capital of ${inText(c)} is ${c.capital}. Type it, or press Next.`
+      : t ? `This is ${inText(c)}. Type it, or press Next.` : `This is ${inText(c)}. Type it to add it to your map.`, true);
+    pinned = [];
+    save(); render(); reveal();
+    $('guess').focus({ preventScroll: true });
+  };
   $('skip').onclick = () => {
+    const seen = game.shown;
+    game.shown = null;
     game.queue.push(game.queue.shift());
     $('guess').value = '';
-    say('Skipped. It will come back later.', true);
+    say(seen ? '' : 'Skipped. It will come back later.', true);
     save(); render(); reveal();
     $('guess').focus({ preventScroll: true });
   };
   $('where').onclick = () => { const t = target(); goTo(t); pinned = []; };
-  $('give-up').onclick = () => { $('confirm').returnValue = 'no'; $('confirm').showModal(); };
+  $('give-up').onclick = () => {
+    $('confirm').returnValue = 'no';
+    $('confirm-text').textContent = game.practice ? 'Your practice ends here, and every one you missed is shown on the map.'
+      : 'Your game ends here, your score goes on the leaderboard, and every one you missed is shown on the map.';
+    $('confirm').showModal();
+  };
   $('confirm').onclose = () => { if ($('confirm').returnValue === 'yes' && playing()) finish(); };
   $('new').onclick = () => openStart();
 
@@ -401,7 +431,7 @@
     const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), two = n => String(n).padStart(2, '0');
     return h ? `${h}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`;
   }
-  function tick() { if (game.start) $('clock').textContent = time(elapsed()); }
+  function tick() { if (game.start) $('clock').textContent = game.practice ? 'Practice' : time(elapsed()); }
   setInterval(tick, 500);
 
   // ---------- Leaderboards ----------
@@ -437,16 +467,18 @@
   async function finish() {
     game.over = true;
     game.end = Date.now();
+    game.shown = null;
     pinned = [];
-    const { name, found } = game, m = mode, ms = elapsed(), n = found.length;
-    say(`You named ${n} of ${totalOf(m)} ${MODES[m].noun} in ${time(ms)}.`, true);
+    const { name, found, practice } = game, m = mode, ms = elapsed(), n = found.length;
+    say(`You named ${n} of ${totalOf(m)} ${MODES[m].noun}${practice ? ' in practice' : ` in ${time(ms)}`}.`, true);
     save(); render();
     $('panel').scrollTop = 0;
     $('result-title').textContent = n === totalOf(m) ? 'You named them all!' : `Well played, ${name}!`;
     $('result-text').textContent = $('message').textContent;
-    $('result-place').textContent = n ? 'Saving your score…' : 'Get at least one right to join the leaderboard.';
+    $('result-place').textContent = practice ? 'Ready for the real thing? Turn practice off to get on the leaderboard.' : n ? 'Saving your score…' : 'Get at least one right to join the leaderboard.';
     $('result').returnValue = 'map';
     $('result').showModal();
+    if (practice) return showBoard(boards[1], m);
     let place = '';
     const posted = n ? Leaderboard.add(m, name, n, ms) : Promise.resolve();
     const rows = posted.then(ok => { if (ok === false) place = 'This score could not be accepted by the leaderboard.'; },
@@ -462,14 +494,17 @@
 
   // ---------- Start screen ----------
   const chosen = () => $('start-form').elements.game.value;
+  const startNote = () => { $('start-note').textContent = $('practice').checked ? 'Take your time. You can play one game at a time.' : 'The clock starts right away and keeps running until you finish or give up. You can play one game at a time.'; };
   function openStart() {
     const link = location.hash.slice(1); // worldale/#flags opens with Flags picked
     $('start-form').elements.game.value = game.start ? mode : Object.hasOwn(MODES, link) ? link : 'countries';
     $('name').value = game.name || recall('worldale-name') || '';
+    $('practice').checked = game.practice;
+    startNote();
     $('start').showModal();
     showBoard(boards[0], chosen());
   }
-  $('start-form').onchange = e => { if (e.target.name === 'game') showBoard(boards[0], chosen()); };
+  $('start-form').onchange = e => { if (e.target.name === 'game') showBoard(boards[0], chosen()); startNote(); };
   $('name').oninput = () => $('name').setCustomValidity('');
   $('start').oncancel = e => { if (!game.start) e.preventDefault(); };
   $('start').onkeydown = e => { if (e.key === 'Escape' && !game.start) e.preventDefault(); };
@@ -483,7 +518,7 @@
     if (other.start && !other.over) return location.reload();
     store('worldale-name', name);
     mode = chosen();
-    game = { mode, name, start: Date.now(), end: 0, over: false, found: [], queue: everyone(mode) };
+    game = { mode, name, practice: $('practice').checked, shown: null, start: Date.now(), end: 0, over: false, found: [], queue: everyone(mode) };
     pinned = [];
     $('guess').value = '';
     say(''); save();

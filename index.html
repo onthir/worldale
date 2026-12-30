@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Worldale</title>
-<meta name="claude:search" content="Worldale is a geography quiz game with four separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, or name the country from its outline. Players enter a name and scores go on a leaderboard. Each correct country turns green on a zoomable world map and gets its name written on it. Similar to Geogger and Sporcle country quizzes.">
+<meta name="claude:search" content="Worldale is a geography quiz game with four separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, or name the country from its outline. Players enter a name and scores go on a leaderboard, or they can practice with a button that shows the answer. Each correct country turns green on a zoomable world map and gets its name written on it. Similar to Geogger and Sporcle country quizzes.">
 <meta name="description" content="Name every country, flag, capital and outline in the world and watch each one get labeled on the map.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Worldale">
@@ -50,6 +50,7 @@
         <input id="guess" placeholder="Country name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go">
         <button class="blue">Submit</button>
       </form>
+      <button type="button" id="show" hidden>Show answer</button>
       <button type="button" class="blue" id="new" hidden>New game and leaderboard</button>
       <p id="message" role="status"></p>
       <div id="suggest" hidden></div>
@@ -78,15 +79,16 @@
       </fieldset>
       <label for="name">Your name</label>
       <input id="name" maxlength="20" required placeholder="Shown on the leaderboard" autocapitalize="words" spellcheck="false" enterkeyhint="go">
+      <label id="practice-row"><input type="checkbox" id="practice"><span><b>Practice mode</b>A button shows you the answer. No clock and no leaderboard.</span></label>
       <button class="blue">Start</button>
-      <p class="note">The clock starts right away and keeps running until you finish or give up. You can play one game at a time.</p>
+      <p class="note" id="start-note">The clock starts right away and keeps running until you finish or give up. You can play one game at a time.</p>
     </form>
     <section class="board" aria-live="polite"></section>
   </div>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">Are you sure you want to give up?</h2>
-  <p>Your game ends here, your score goes on the leaderboard, and every one you missed is shown on the map.</p>
+  <p id="confirm-text">Your game ends here, your score goes on the leaderboard, and every one you missed is shown on the map.</p>
   <form method="dialog" class="pair"><button value="no" class="orange">No</button><button value="yes" class="blue">Yes</button></form>
 </dialog>
 <dialog id="result" aria-labelledby="result-title">

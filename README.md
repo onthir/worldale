@@ -16,6 +16,8 @@ Run it locally with `npm start`, then open http://localhost:8000.
 
 The shared leaderboard needs a one time setup: see [LEADERBOARD.md](LEADERBOARD.md).
 
+Practice mode works with every game: a button shows the answer, there is no clock, and nothing goes on the leaderboard.
+
 ## Credits
 
 * Map shapes: [Natural Earth](https://www.naturalearthdata.com/) (public domain) through [world-atlas](https://github.com/topojson/world-atlas)
