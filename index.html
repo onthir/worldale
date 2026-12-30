@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worldale</title>
+<meta name="claude:search" content="Worldale is a geography quiz game where you type country names from memory and try to name all 197 countries in the world. Each correct country turns green on a zoomable world map and gets its name written on it. Similar to Geogger and Sporcle country quizzes.">
+<meta name="description" content="Name every country in the world and watch each one get labeled on the map.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Quicksand:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="map" aria-label="World map">
+    <svg id="shapes" aria-hidden="true"><g id="world"></g></svg>
+    <div id="labels"></div>
+    <div id="zoom">
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="zoom-reset" aria-label="Show whole world">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <div id="panel">
+    <header>
+      <h1><img src="icon.svg" alt="" width="40" height="40">Worldale</h1>
+      <p>Name every country in the world</p>
+      <output id="score">0 / 197</output>
+    </header>
+    <div id="play">
+      <form id="form" autocomplete="off">
+        <label for="guess" class="sr">Guess a country</label>
+        <input id="guess" placeholder="Country name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <button class="blue">Submit</button>
+      </form>
+      <button type="button" class="blue" id="new" hidden>New Game</button>
+      <p id="message" role="status"></p>
+    </div>
+    <div id="regions"></div>
+    <footer>
+      <button type="button" id="give-up">Give Up</button>
+      <p>The definition of a country can vary based on history, politics and culture. This quiz counts the 193 United Nations member states, the 2 United Nations observer states, and 2 partially recognized states. Borders come from the map source and are not a political statement.</p>
+      <p>English names are used, and many local names and older names are accepted too.</p>
+      <p>Map from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Country data from <a href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Inspired by <a href="https://www.geogger.com/">Geogger</a>.</p>
+    </footer>
+  </div>
+</main>
+
+<dialog id="welcome" aria-labelledby="welcome-title">
+  <h2 id="welcome-title">Welcome to Worldale!</h2>
+  <h3>The country guessing game</h3>
+  <p>The aim is simple: name every country in the world.</p>
+  <p>Type a country and press Enter. If it’s correct, it turns green and its name appears on the map, so you can see exactly where it is.</p>
+  <p>There is no time limit. Zoom and drag the map for a closer look, or pick a country from your list to jump to it.</p>
+  <form method="dialog"><button class="blue">Start Guessing!</button></form>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Are you sure you want to give up?</h2>
+  <p>Every country you missed will be shown on the map.</p>
+  <form method="dialog" class="pair"><button value="no" class="orange">No</button><button value="yes" class="blue">Yes</button></form>
+</dialog>
+<dialog id="won" aria-labelledby="won-title">
+  <h2 id="won-title">You named them all!</h2>
+  <p>All 197 countries, every one on the map. Incredible.</p>
+  <form method="dialog"><button class="blue">See my map</button></form>
+</dialog>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
