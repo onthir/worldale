@@ -4,9 +4,9 @@
   const byId = new Map(countries.map(c => [c.id, c]));
   const TOTAL = countries.length;
   const MODES = {
-    countries: { save: 'worldale', tagline: 'Name every country in the world', hint: 'Country name', label: 'Guess a country', won: 'All 197 countries, every one on the map. Incredible.' },
-    flags: { save: 'worldale-flags', tagline: 'Name the country for every flag', hint: 'Country name', label: 'Which country has this flag?', won: 'All 197 flags, every one correct. Incredible.', asks: true },
-    capitals: { save: 'worldale-capitals', tagline: 'Name every capital city', hint: 'Capital city', label: 'Name the capital', won: 'All 197 capitals, every one correct. Incredible.', asks: true },
+    countries: { tagline: 'Name every country in the world', hint: 'Country name', label: 'Guess a country', noun: 'countries', title: 'Countries' },
+    flags: { tagline: 'Name the country for every flag', hint: 'Country name', label: 'Which country has this flag?', noun: 'flags', title: 'Flags', asks: true },
+    capitals: { tagline: 'Name every capital city', hint: 'Capital city', label: 'Name the capital', noun: 'capitals', title: 'Capitals', asks: true },
   };
   // Names that need "the" in a sentence.
   const THE = new Set(['AE', 'BS', 'CD', 'CF', 'CG', 'DO', 'GB', 'GM', 'KM', 'MH', 'MV', 'NL', 'PH', 'SB', 'SC', 'US']);
@@ -21,53 +21,79 @@
   const clean = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/&/g, ' and ').replace(/\bst\b\.?/g, 'saint').replace(/^\s*the\s+/, '')
     .replace(/[^\p{L}\p{N}]/gu, '');
-  const lookup = new Map();
-  for (const c of countries) lookup.set(clean(c.name), c.id);
-  for (const c of countries) for (const n of c.names) if (!lookup.has(clean(n))) lookup.set(clean(n), c.id);
-  const capitalLookup = new Set(countries.flatMap(c => c.capitals.map(clean)));
+  // Every accepted spelling, pointing to the countries it can mean.
+  const index = namesOf => {
+    const m = new Map();
+    for (const c of countries) for (const n of namesOf(c)) {
+      const k = clean(n);
+      if (!m.has(k)) m.set(k, new Set());
+      m.get(k).add(c.id);
+    }
+    return m;
+  };
+  const countryNames = index(c => [c.name, ...c.names]);
+  const capitalNames = index(c => c.capitals);
 
-  // One wrong, missing, extra or swapped letter.
-  function oneSlip(a, b) {
-    if (a === b) return true;
-    if (Math.abs(a.length - b.length) > 1) return false;
-    let i = 0;
-    while (i < a.length && a[i] === b[i]) i++;
-    const x = a.slice(i), y = b.slice(i);
-    return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1)
-      || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+  // Letters that are wrong, missing, extra or swapped. Stops counting past max.
+  function slips(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let two = [], one = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(one[j] + 1, row[j - 1] + 1, one[j - 1] + (a[i - 1] !== b[j - 1]));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], two[j - 2] + 1);
+      }
+      if (Math.min(...row) > max) return max + 1;
+      [two, one] = [one, row];
+    }
+    return one[b.length];
   }
-  // For a single question: exact, or one slip in a longer word unless that spells a different place.
-  const matches = (text, names, known) => names.some(n => clean(n) === text)
-    || (!known.has(text) && names.some(n => clean(n).length >= 6 && oneSlip(text, clean(n))));
+  // What a typed answer means: exact, fixed (one slip, only one possibility), or a few close suggestions.
+  // It looks only at what was typed, so it never hints at the answer to a flag or capital question.
+  function understand(text, names) {
+    if (names.has(text)) return { ids: names.get(text) };
+    const max = text.length < 4 ? 0 : text.length < 5 ? 1 : text.length < 8 ? 2 : 3;
+    const all = [];
+    if (max) for (const [k, ids] of names) {
+      const n = k.length < 4 ? max + 1 : slips(text, k, max);
+      if (n <= max) all.push({ ids, n });
+    }
+    // Several spellings can point to the same place, so keep the closest one for each.
+    const near = [], seen = new Set();
+    for (const x of all.sort((a, b) => a.n - b.n || b.ids.size - a.ids.size)) {
+      if ([...x.ids].every(id => seen.has(id))) continue;
+      x.ids.forEach(id => seen.add(id));
+      near.push(x);
+    }
+    if (text.length >= 5 && near[0]?.n === 1 && !(near[1]?.n === 1)) return { ids: near[0].ids, fixed: true };
+    return { near: near.filter(x => x.n <= near[0].n + 1).map(x => x.ids) };
+  }
 
   // ---------- State ----------
-  // Each mode keeps its own game: found (ids, oldest first), over, and queue (ids still to ask, current one first).
+  // One game at a time: mode, player name, start and end time, found (ids, oldest first), queue (ids still to ask, current one first).
+  const GAME = 'worldale-game';
   const shuffled = ids => {
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
     return ids;
   };
-  const freshGame = () => ({ found: [], over: false, queue: shuffled(countries.map(c => c.id)) });
-  let started = false;
-  function load(key) {
-    const g = freshGame();
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* saving is blocked */ } };
+  const recall = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const everyone = () => shuffled(countries.map(c => c.id));
+  const idle = () => ({ mode: 'countries', name: '', start: 0, end: 0, over: false, found: [], queue: everyone() });
+  function load() {
     try {
-      const s = JSON.parse(localStorage.getItem(key));
-      if (s && Array.isArray(s.found)) {
-        started = true;
-        g.found = [...new Set(s.found)].filter(id => byId.has(id));
-        g.over = !!s.over || g.found.length === TOTAL;
-        g.queue = [...new Set([...(Array.isArray(s.queue) ? s.queue : []), ...g.queue])].filter(id => byId.has(id) && !g.found.includes(id));
-      }
-    } catch { /* nothing saved, or saving is blocked */ }
-    return g;
+      const s = JSON.parse(recall(GAME));
+      if (!s || !Object.hasOwn(MODES, s.mode) || !(s.start > 0) || !Array.isArray(s.found)) return idle();
+      const found = [...new Set(s.found)].filter(id => byId.has(id));
+      const queue = [...new Set([...(Array.isArray(s.queue) ? s.queue : []), ...everyone()])].filter(id => byId.has(id) && !found.includes(id));
+      return { mode: s.mode, name: String(s.name), start: s.start, end: s.end || 0, over: !!s.over, found, queue };
+    } catch { return idle(); }
   }
-  const games = {};
-  for (const m in MODES) games[m] = load(MODES[m].save);
-  let mode = 'countries';
-  let game = games[mode];
-  const target = () => (MODES[mode].asks && !game.over ? byId.get(game.queue[0]) : null);
-  const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
-  const save = () => store(MODES[mode].save, JSON.stringify({ found: game.found, over: game.over, ...(MODES[mode].asks && { queue: game.queue }) }));
+  let game = load(), mode = game.mode;
+  const playing = () => game.start > 0 && !game.over;
+  const target = () => (MODES[mode].asks && playing() ? byId.get(game.queue[0]) : null);
+  const save = () => store(GAME, JSON.stringify(game));
 
   // ---------- Build the page ----------
   const svgPath = (d, cls) => {
@@ -217,9 +243,11 @@
     const { found, over } = game, have = new Set(found), t = target(), m = MODES[mode];
     $('score').textContent = `${found.length} / ${TOTAL}`;
     $('tagline').textContent = m.tagline;
+    $('player').textContent = game.name;
+    $('who').hidden = !game.start;
+    tick();
     $('guess').placeholder = m.hint;
     $('guess-label').textContent = m.label;
-    for (const a of document.querySelectorAll('nav a')) a.hash === `#${mode}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     $('ask').hidden = !t;
     if (t) {
       if ($('flag').getAttribute('src') !== t.flag) $('flag').src = t.flag;
@@ -235,7 +263,7 @@
       $('where').hidden = mode !== 'capitals';
       if (game.queue[1]) new Image().src = byId.get(game.queue[1]).flag; // ready before it is needed
     }
-    $('form').hidden = $('give-up').hidden = over;
+    $('form').hidden = $('give-up').hidden = !playing();
     $('new').hidden = !over;
     for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? 'found' : over ? 'missed' : mode === 'capitals' && c === t ? 'target' : '');
     const newest = [...found].reverse().map(id => byId.get(id));
@@ -264,7 +292,7 @@
     }
     redraw();
   }
-  const say = (text, good) => { $('message').textContent = text; $('message').className = good ? 'good' : ''; };
+  const say = (text, good) => { $('suggest').hidden = true; $('message').textContent = text; $('message').className = good ? 'good' : ''; };
 
   // In the capitals quiz, bring the country being asked about into view if you have zoomed away from it.
   function reveal() {
@@ -280,33 +308,47 @@
     game.queue = game.queue.filter(id => id !== c.id);
     pinned = [c.id];
     say(text, true);
-    if (game.found.length === TOTAL) {
-      game.over = true;
-      $('won-text').textContent = MODES[mode].won;
-      $('won').showModal();
-    }
+    if (game.found.length === TOTAL) return finish();
     save();
     render();
     reveal();
   }
 
+  // Mark an answer that is understood. ids: the countries it can mean. note: said first when the spelling was fixed.
+  function answer(ids, note = '') {
+    const t = target(), id = [...ids][0], named = byId.get(id);
+    if (mode === 'capitals') {
+      if (ids.has(t.id)) return correct(t, `Correct! ${t.capital} is the capital of ${inText(t)}.`);
+      return say(`${note}${named.capital} is not the capital of ${inText(t)}. Give it another try!`);
+    }
+    if (mode === 'flags') {
+      if (id === t.id) return correct(t, `Correct! That was the flag of ${inText(t)}.`);
+      if (TWINS[t.id] === id) return say(`So close! The flag of ${inText(named)} looks almost the same. Which other country is it?`);
+      return say(`${note}Not ${inText(named)}. Give it another try!`);
+    }
+    if (game.found.includes(id)) { $('guess').value = ''; pinned = [id]; redraw(); return say(`${named.name} is already guessed!`); }
+    correct(named, note);
+  }
   $('form').onsubmit = e => {
     e.preventDefault();
     const text = clean($('guess').value);
-    if (!text || game.over) return;
-    const id = lookup.get(text), t = target();
-    if (mode === 'capitals') {
-      if (matches(text, t.capitals, capitalLookup)) return correct(t, `Correct! ${t.capital} is the capital of ${inText(t)}.`);
-      return say(id === t.id ? `That’s the country. What is its capital?` : 'Not quite. Give it another try!');
-    }
-    if (mode === 'flags') {
-      if (matches(text, [t.name, ...t.names], lookup)) return correct(t, `Correct! That was the flag of ${inText(t)}.`);
-      if (id && TWINS[t.id] === id) return say(`So close! The flag of ${inText(byId.get(id))} looks almost the same. Which other country is it?`);
-      return say(id ? `Not ${byId.get(id).name}. Give it another try!` : 'Not a guessable country. Give it another try!');
-    }
-    if (!id) return say('Not a guessable country. Give it another try!');
-    if (game.found.includes(id)) { $('guess').value = ''; pinned = [id]; redraw(); return say('Country already guessed!'); }
-    correct(byId.get(id), '');
+    if (!text || !playing()) return;
+    const names = mode === 'capitals' ? capitalNames : countryNames;
+    const label = id => (mode === 'capitals' ? byId.get(id).capital : byId.get(id).name);
+    if (mode === 'capitals' && !names.has(text) && countryNames.get(text)?.has(target().id)) return say('That’s the country. What is its capital?');
+    const { ids, fixed, near } = understand(text, names);
+    if (ids) return answer(ids, fixed ? `Spelling fixed: ${label([...ids][0])}. ` : '');
+    const offer = near.filter(([id]) => mode !== 'countries' || !game.found.includes(id)).slice(0, 3);
+    if (!offer.length) return say(mode === 'capitals' ? 'Not a capital city we know. Give it another try!' : 'Not a guessable country. Give it another try!');
+    say('');
+    $('suggest').hidden = false;
+    $('suggest').replaceChildren('Did you mean', ...offer.map(ids => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label([...ids][0]);
+      b.onclick = () => { answer(ids); $('guess').focus({ preventScroll: true }); };
+      return b;
+    }));
   };
   $('guess').oninput = () => say('');
   $('skip').onclick = () => {
@@ -318,45 +360,107 @@
   };
   $('where').onclick = () => { const t = target(); goTo(t); pinned = []; };
   $('give-up').onclick = () => { $('confirm').returnValue = 'no'; $('confirm').showModal(); };
-  $('confirm').onclose = () => {
-    if ($('confirm').returnValue !== 'yes') return;
-    game.over = true; pinned = [];
-    say(`You named ${game.found.length} of ${TOTAL} ${mode}.`, true);
+  $('confirm').onclose = () => { if ($('confirm').returnValue === 'yes' && playing()) finish(); };
+  $('new').onclick = () => openStart();
+
+  // ---------- Clock ----------
+  const elapsed = () => Math.max(0, (game.end || Date.now()) - game.start);
+  function time(ms) {
+    const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), two = n => String(n).padStart(2, '0');
+    return h ? `${h}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`;
+  }
+  function tick() { if (game.start) $('clock').textContent = time(elapsed()); }
+  setInterval(tick, 500);
+
+  // ---------- Leaderboards ----------
+  const boards = document.querySelectorAll('.board');
+  // Shared boards know a player by browser, device boards by name.
+  const mine = r => r.player === (Leaderboard.shared ? Leaderboard.me : game.name.toLowerCase());
+  async function showBoard(box, m, rows) {
+    const h = document.createElement('h3'), note = document.createElement('p');
+    h.textContent = `${MODES[m].title} leaderboard`;
+    note.className = 'note';
+    note.textContent = 'Loading…';
+    box.replaceChildren(h, note);
+    const turn = box.turn = {}; // ignore a slow answer for a board that is no longer shown
+    try { rows = await (rows || Leaderboard.top(m)); } catch { rows = null; }
+    if (box.turn !== turn) return;
+    if (!rows) { note.textContent = 'The leaderboard could not be loaded. You can still play.'; return; }
+    const list = document.createElement('ol');
+    rows.slice(0, 20).forEach((r, i) => {
+      const li = document.createElement('li');
+      for (const text of [i + 1, r.name, `${r.correct}/${TOTAL}`, time(r.ms)]) {
+        const cell = document.createElement('span');
+        cell.textContent = text;
+        li.append(cell);
+      }
+      if (mine(r)) li.className = 'mine';
+      list.append(li);
+    });
+    note.textContent = (rows.length ? 'Most correct wins. Ties go to the fastest time.' : 'No scores yet. Be the first!')
+      + (Leaderboard.shared ? '' : ' Scores are saved on this device only for now.');
+    box.replaceChildren(h, list, note);
+  }
+
+  async function finish() {
+    game.over = true;
+    game.end = Date.now();
+    pinned = [];
+    const { name, found } = game, m = mode, ms = elapsed(), n = found.length;
+    say(`You named ${n} of ${TOTAL} ${MODES[m].noun} in ${time(ms)}.`, true);
     save(); render();
     $('panel').scrollTop = 0;
-  };
-  $('new').onclick = () => {
-    game = games[mode] = freshGame(); pinned = [];
-    say(''); save(); render(); glide(home);
-    $('guess').focus();
-  };
-  $('welcome').onclose = () => { save(); if (wide.matches) $('guess').focus(); };
-
-  // ---------- Switching modes ----------
-  // The mode lives in the address (#flags), so it can be linked to and the back button works.
-  function pick() {
-    let m = location.hash.slice(1);
-    if (!Object.hasOwn(MODES, m)) {
-      try { m = localStorage.getItem('worldale-mode'); } catch { /* private mode */ }
-      if (!m || !Object.hasOwn(MODES, m)) m = 'countries';
-    }
-    const changed = m !== mode;
-    mode = m; game = games[m];
-    store('worldale-mode', m);
-    if (changed) {
-      cancelAnimationFrame(anim);
-      for (const d of document.querySelectorAll('dialog[open]:not(#welcome)')) d.close('no');
-      pinned = [];
-      $('guess').value = '';
-      say('');
-      view = { ...home };
-      touched = false;
-      $('panel').scrollTop = 0;
-    }
-    render();
-    if (changed && wide.matches && !game.over && !$('welcome').open) $('guess').focus();
+    $('result-title').textContent = n === TOTAL ? 'You named them all!' : `Well played, ${name}!`;
+    $('result-text').textContent = $('message').textContent;
+    $('result-place').textContent = n ? 'Saving your score…' : 'Get at least one right to join the leaderboard.';
+    $('result').returnValue = 'map';
+    $('result').showModal();
+    let place = '';
+    const posted = n ? Leaderboard.add(m, name, n, ms) : Promise.resolve();
+    const rows = posted.then(ok => { if (ok === false) place = 'This score could not be accepted by the leaderboard.'; },
+      () => { place = 'No connection to the leaderboard. Your score is kept and will be sent next time you open the game.'; }).then(() => Leaderboard.top(m));
+    await showBoard(boards[1], m, rows);
+    if (!n) return;
+    const list = await rows.catch(() => []);
+    const at = list.findIndex(mine);
+    $('result-place').textContent = place || (at < 0 ? 'Your score is saved.'
+      : list[at].correct === n && list[at].ms === Math.round(ms) ? `You are number ${at + 1} on the leaderboard!` : `Your best is still ${list[at].correct} in ${time(list[at].ms)}, at number ${at + 1}.`);
   }
-  addEventListener('hashchange', pick);
+  $('result').onclose = () => { if ($('result').returnValue === 'again') openStart(); };
+
+  // ---------- Start screen ----------
+  const chosen = () => $('start-form').elements.game.value;
+  function openStart() {
+    const link = location.hash.slice(1); // worldale/#flags opens with Flags picked
+    $('start-form').elements.game.value = game.start ? mode : Object.hasOwn(MODES, link) ? link : 'countries';
+    $('name').value = game.name || recall('worldale-name') || '';
+    $('start').showModal();
+    showBoard(boards[0], chosen());
+  }
+  $('start-form').onchange = e => { if (e.target.name === 'game') showBoard(boards[0], chosen()); };
+  $('name').oninput = () => $('name').setCustomValidity('');
+  $('start').oncancel = e => { if (!game.start) e.preventDefault(); };
+  $('start').onkeydown = e => { if (e.key === 'Escape' && !game.start) e.preventDefault(); };
+  $('start').onclose = () => { if (!game.start) openStart(); };
+  $('start-form').onsubmit = e => {
+    e.preventDefault();
+    const name = [...$('name').value.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 20).join('');
+    if (!name) { $('name').setCustomValidity('Please enter a name.'); $('name').reportValidity(); return; }
+    // Another tab may have started a game while this screen was open.
+    const other = load();
+    if (other.start && !other.over) return location.reload();
+    store('worldale-name', name);
+    mode = chosen();
+    game = { mode, name, start: Date.now(), end: 0, over: false, found: [], queue: everyone() };
+    pinned = [];
+    $('guess').value = '';
+    say(''); save();
+    $('start').close();
+    render(); glide(home);
+    $('guess').focus({ preventScroll: true });
+  };
+  // Keep tabs in step, so two games cannot run side by side.
+  addEventListener('storage', e => { if (e.key === GAME || e.key === null) location.reload(); });
 
   // ---------- Mouse, touch and wheel ----------
   const pointers = new Map();
@@ -404,6 +508,7 @@
 
   new ResizeObserver(fit).observe(map);
   document.fonts?.ready.then(() => { widths.clear(); redraw(); });
-  pick();
-  if (!started) $('welcome').showModal();
+  for (const k of ['worldale', 'worldale-flags', 'worldale-capitals', 'worldale-mode']) { try { localStorage.removeItem(k); } catch { /* saving is blocked */ } } // old untimed games
+  render();
+  if (!game.start) openStart();
 }

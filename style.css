@@ -28,9 +28,11 @@ h1, h2, h3, summary b { font-family: Quicksand, system-ui, sans-serif; font-weig
 #zoom svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 
 /* Modes and questions */
-nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; gap: 4px; border-radius: 8px; background: rgb(16 32 43 / .1); }
-nav a { display: grid; place-items: center; min-height: 44px; border-radius: 6px; color: inherit; text-decoration: none; font: 700 16px Quicksand, system-ui, sans-serif; }
-nav a[aria-current] { background: #fff; color: #17703f; box-shadow: 0 1px 4px #0003; }
+#who { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 16px; border-radius: 6px; background: rgb(16 32 43 / .08); }
+#player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+#suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+#suggest button { min-height: 44px; padding: 0 14px; border-radius: 6px; background: #fff; color: #17703f; font-weight: 700; box-shadow: 0 1px 4px #0003; }
 #ask { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
 #ask > div { flex: 1; }
 #flag { flex: none; width: 190px; aspect-ratio: 4 / 3; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px #0003, 0 4px 10px #0003; }
@@ -39,7 +41,6 @@ nav a[aria-current] { background: #fff; color: #17703f; box-shadow: 0 1px 4px #0
 #ask button { margin: 0 4px 4px 0; min-height: 44px; padding: 0 14px; border-radius: 6px; background: #fff; color: var(--ink); box-shadow: 0 1px 4px #0003; }
 li img { flex: none; width: 20px; height: 15px; margin-top: 4.5px; border-radius: 2px; box-shadow: 0 0 0 1px #0002; }
 li small { display: block; font-size: 13px; line-height: 1.3; }
-dialog ul { list-style: disc; padding-left: 22px; }
 
 /* Panel */
 header { position: relative; padding-right: 90px; }
@@ -83,7 +84,7 @@ footer a { color: inherit; }
 @media (max-width: 899px) {
   main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px 16px; }
   #panel { display: contents; }
-  header { order: 1; } nav { order: 2; } #play { order: 3; } #map { order: 4; } #regions { order: 5; } footer { order: 6; }
+  header { order: 1; } #who { order: 2; } #play { order: 3; } #map { order: 4; } #regions { order: 5; } footer { order: 6; }
   #flag { width: 150px; }
   h1 { font-size: 26px; } h1 img { width: 28px; height: 28px; }
   header p { font-size: 16px; }
@@ -100,3 +101,32 @@ dialog h2 { margin: 0 0 12px; text-align: center; color: var(--title); font-size
 dialog h3 { margin: 0 0 12px; text-align: center; font-size: 19px; }
 dialog form { margin-top: 24px; display: flex; gap: 12px; }
 dialog form button { flex: 1; }
+
+/* Start screen and leaderboards */
+#start { width: min(860px, calc(100vw - 32px)); }
+#start h2 { text-align: left; font-size: 34px; }
+#start-form { display: grid; gap: 12px; align-content: start; margin: 0; }
+#start-form > label { font-weight: 700; margin-bottom: -6px; }
+fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+legend { padding: 0 0 8px; font-weight: 700; }
+fieldset label { cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: 10px 14px; border: 2px solid #ccd6dd; border-radius: 6px; font-size: 14px; }
+fieldset b { display: block; font: 700 18px Quicksand, system-ui, sans-serif; }
+fieldset :checked + span { border-color: var(--title); background: #e8f7ee; }
+fieldset :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+#name { height: 46px; padding: 0 14px; border: 2px solid #8a99a3; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
+.note { margin: 0; font-size: 14px; color: #44545f; }
+.board h3 { margin: 0 0 8px; text-align: left; }
+.board ol { list-style: none; margin: 0; padding: 0; max-height: 400px; overflow-y: auto; }
+.board li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 68px; gap: 8px; padding: 8px 6px; border-top: 1px solid #e3e9ed; font-variant-numeric: tabular-nums; }
+.board li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board li span:nth-child(3) { font-weight: 700; }
+.board li span:last-child { text-align: right; }
+.board .mine { background: #e8f7ee; }
+.board .note { margin-top: 10px; }
+#result .board ol { max-height: 260px; }
+#result p { text-align: center; }
+#result .note { text-align: left; }
+@media (min-width: 720px) { .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; } }
+@media (max-width: 719px) { #start .board { margin-top: 28px; } }

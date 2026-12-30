@@ -1,6 +1,6 @@
 # Worldale
 
-Three quizzes about the same 197 countries. Each correct answer turns green and gets labeled on the map.
+Three separate timed games about the same 197 countries. Enter a name, pick a game and climb its leaderboard. Each correct answer turns green and gets labeled on the map.
 
 * **Countries**: name every country in the world
 * **Flags**: name the country for each flag
@@ -12,6 +12,8 @@ Plain HTML, CSS and JavaScript with no build step, so GitHub Pages serves it as 
 Run it locally with `npm start`, then open http://localhost:8000.
 
 `data.js` and `flags/` are generated. To rebuild it: `npm install && npm run data`.
+
+The shared leaderboard needs a one time setup: see [LEADERBOARD.md](LEADERBOARD.md).
 
 ## Credits
 
