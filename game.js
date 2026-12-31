@@ -573,6 +573,11 @@
   const boards = document.querySelectorAll('.board');
   // Shared boards know a player by browser, device boards by name.
   const mine = r => r.player === Leaderboard.me || r.player === game.name.toLowerCase();
+  const whyNot = e => (/^(the|Firestore) /.test(e.message) ? ` Reason: ${e.message}.` : ' Reason: no answer from the database. A connection problem or an ad blocker can cause this.');
+  const boardNote = (rows, why, rule) => (why ? `The shared leaderboard could not be loaded, so ${rows.length ? 'these scores are from this device only' : 'only scores from this device are shown, and there are none yet'}.${why}`
+    : (rows.length ? rule : 'No scores yet. Be the first!') + (Leaderboard.shared ? '' : ' Scores are saved on this device only for now.'));
+  const ruleOf = m => (m === 'mystery' ? 'Fewest guesses wins. Ties go to the fastest time.' : 'Most correct wins. Ties go to the fastest time.');
+  const scoreOf = (m, r) => (m === 'mystery' ? `${r.correct} ${r.correct === 1 ? 'guess' : 'guesses'}` : `${r.correct}/${totalOf(m)}`);
   async function showBoard(box, m, rows) {
     const h = document.createElement('h3'), note = document.createElement('p'), round = m === 'mystery';
     h.textContent = round ? 'Today’s Mystery leaderboard' : `${MODES[m].title} leaderboard`;
@@ -581,13 +586,13 @@
     box.replaceChildren(h, note);
     let why = '';
     const turn = box.turn = {}; // ignore a slow answer for a board that is no longer shown
-    try { rows = await (rows || Leaderboard.top(boardOf(m))); } catch (e) { rows = null; why = /^(the|Firestore) /.test(e.message) ? ` Reason: ${e.message}.` : ' Reason: no answer from the database. A connection problem or an ad blocker can cause this.'; }
+    try { rows = await (rows || Leaderboard.top(boardOf(m))); } catch (e) { rows = null; why = whyNot(e); }
     if (box.turn !== turn) return;
     if (!rows) rows = Leaderboard.onDevice(boardOf(m));
     const list = document.createElement('ol');
     rows.slice(0, 20).forEach((r, i) => {
       const li = document.createElement('li');
-      for (const text of [i + 1, r.name, round ? `${r.correct} ${r.correct === 1 ? 'guess' : 'guesses'}` : `${r.correct}/${totalOf(m)}`, time(r.ms)]) {
+      for (const text of [i + 1, r.name, scoreOf(m, r), time(r.ms)]) {
         const cell = document.createElement('span');
         cell.textContent = text;
         li.append(cell);
@@ -598,8 +603,7 @@
       if (mine(r)) li.className = 'mine';
       list.append(li);
     });
-    note.textContent = why ? `The shared leaderboard could not be loaded, so ${rows.length ? 'these scores are from this device only' : 'only scores from this device are shown, and there are none yet'}.${why}` : (rows.length ? round ? 'Fewest guesses wins. Ties go to the fastest time.' : 'Most correct wins. Ties go to the fastest time.' : 'No scores yet. Be the first!')
-      + (Leaderboard.shared ? '' : ' Scores are saved on this device only for now.');
+    note.textContent = boardNote(rows, why, ruleOf(m));
     box.replaceChildren(h, list, note);
   }
 
@@ -629,6 +633,7 @@
     const posted = n ? Leaderboard.add(board, name, n, ms, Settings.get('avatar')) : Promise.resolve();
     const rows = posted.then(ok => { if (ok === false) place = 'This score could not be accepted by the leaderboard.'; },
       () => { place = 'The leaderboard could not be reached. Your score is kept and will be sent next time you open the game.'; }).then(() => Leaderboard.top(board));
+    recent.clear();
     await showBoard(boards[1], m, rows);
     if (!n) return;
     const list = await rows.catch(() => []);
@@ -636,6 +641,81 @@
     $('result-place').textContent = place || (at < 0 ? 'Your score is saved.'
       : list[at].correct === n && list[at].ms === Math.round(ms) ? `You are number ${at + 1} on the leaderboard!` : `Your best is still ${list[at].correct} in ${time(list[at].ms)}, at number ${at + 1}.`);
   }
+
+  // ---------- Leaderboard page ----------
+  // All games adds up to 100 points per game, so 500 in total. Mystery counts today's country.
+  const points = (m, r) => (m === 'mystery' ? Math.max(10, 105 - 5 * r.correct) : Math.max(1, Math.round(100 * r.correct / totalOf(m))));
+  function combine(lists) {
+    const players = new Map();
+    for (const [m, rows] of lists) for (const r of rows) {
+      const p = players.get(r.player) || { player: r.player, name: r.name, avatar: r.avatar, total: 0, ms: 0, games: [] };
+      const n = points(m, r);
+      p.total += n; p.ms += r.ms; p.games.push([m, n]);
+      players.set(r.player, p);
+    }
+    return [...players.values()].sort((a, b) => b.total - a.total || a.ms - b.ms);
+  }
+  const recent = new Map(); // answers are kept for a minute, to save on database reads
+  function fetchBoard(m) {
+    const key = boardOf(m), old = recent.get(key);
+    if (old && Date.now() - old.at < 60000) return old.rows;
+    const rows = Leaderboard.top(key, 100);
+    recent.set(key, { at: Date.now(), rows });
+    rows.catch(() => recent.delete(key));
+    return rows;
+  }
+  let tab = 'all', asking = 0;
+  for (const [m, title] of [['all', 'All games'], ...Object.keys(MODES).map(m => [m, MODES[m].title])]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.tab = m;
+    b.textContent = title;
+    b.onclick = () => { Sound.play('tap'); showRanks(m); };
+    $('tabs').append(b);
+  }
+  async function showRanks(m = tab) {
+    tab = m;
+    document.body.classList.add('at-home', 'at-ranks');
+    $('ranks').hidden = false;
+    Sound.home(true);
+    window.Scene?.start();
+    for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === m);
+    $('ranks').dataset.game = m;
+    $('podium').replaceChildren(); $('ranking').replaceChildren();
+    $('standing').textContent = '';
+    $('ranks-note').textContent = 'Loading…';
+    const turn = ++asking, games = m === 'all' ? Object.keys(MODES) : [m]; // ignore a slow answer for a tab that is no longer open
+    let lists, why = '';
+    try { lists = await Promise.all(games.map(async g => [g, await fetchBoard(g)])); }
+    catch (e) { why = whyNot(e); lists = games.map(g => [g, Leaderboard.onDevice(boardOf(g))]); }
+    if (turn !== asking) return;
+    const all = m === 'all', rows = all ? combine(lists) : lists[0][1], myName = (recall('worldale-name') || '').toLowerCase();
+    const isMe = r => r.player === Leaderboard.me || (!!myName && r.player === myName), at = rows.findIndex(isMe);
+    const big = r => (all ? `${r.total} ${r.total === 1 ? 'point' : 'points'}` : scoreOf(m, r));
+    const el = (tag, cls, text = '') => { const x = document.createElement(tag); x.className = cls; x.textContent = text; return x; };
+    const face = r => { const f = el('span', 'face'); f.innerHTML = Avatar.svg(isMe(r) && !r.avatar ? Settings.get('avatar') : r.avatar, r.name); return f; };
+    $('standing').textContent = at < 0 ? '' : `You are number ${at + 1} ${all ? 'across all games' : m === 'mystery' ? 'in Mystery today' : `in ${MODES[m].title}`}.`;
+    $('podium').replaceChildren(...rows.slice(0, 3).map((r, i) => {
+      const li = el('li', `p${i + 1}`), step = el('div', 'step', i + 1);
+      li.append(face(r), el('b', '', r.name), el('span', 'big', big(r)), step);
+      return li;
+    }));
+    $('ranking').replaceChildren(...rows.slice(0, 50).map((r, i) => {
+      const li = el('li', isMe(r) ? 'mine' : '');
+      li.append(el('span', 'place', i + 1), face(r), el('b', 'who', r.name));
+      if (all) {
+        const chips = el('span', 'chips');
+        for (const [g, n] of r.games) { const c = el('span', 'chip', `${MODES[g].title} ${n}`); c.dataset.game = g; chips.append(c); }
+        li.append(chips);
+      }
+      li.append(el('span', 'big', big(r)), el('span', 'took', time(r.ms)));
+      return li;
+    }));
+    $('ranking').classList.toggle('all', all);
+    $('ranks-note').textContent = boardNote(rows, why, all ? 'Every game is worth up to 100 points: the share you found, or in Mystery 100 for one guess and 5 less for each extra. Mystery counts today’s country only. Ties go to the fastest total time.' : ruleOf(m));
+  }
+  $('open-ranks').onclick = $('see-ranks').onclick = () => { Sound.play('tap'); showRanks(); scrollTo(0, 0); };
+  $('ranks-back').onclick = () => showHome();
   $('result').onclose = () => { const go = $('result').returnValue; if (go === 'again') openStart(); if (go === 'home') showHome(); };
 
   // ---------- Home page and start screen ----------
@@ -649,8 +729,10 @@
     for (const f of document.querySelectorAll('.face')) f.innerHTML = Avatar.svg(Settings.get('avatar'));
     $('hello').textContent = name ? `Welcome back, ${name}. Where to today?` : 'How well do you know the world?';
   }
+  const leaveRanks = () => { document.body.classList.remove('at-ranks'); $('ranks').hidden = true; asking++; };
   function showHome() {
     document.body.classList.add('at-home');
+    leaveRanks();
     Sound.home(true);
     const busy = playing(), mine = best();
     for (const card of document.querySelectorAll('.card')) {
@@ -666,6 +748,7 @@
   }
   function showGame() {
     document.body.classList.remove('at-home');
+    leaveRanks();
     Sound.home(false);
     scrollTo(0, 0);
     render(); fit();
@@ -831,4 +914,5 @@
   if (playing()) showGame(); else showHome();
   const link = location.hash.slice(1); // worldale/#flags opens the Flags start screen
   if (Object.hasOwn(MODES, link) && !playing()) openStart(link);
+  if (link === 'leaderboard') showRanks();
 }

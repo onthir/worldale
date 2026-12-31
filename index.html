@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Worldale</title>
-<meta name="claude:search" content="Worldale is a geography quiz game with five separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, name the country from its outline, or find a daily mystery country on a spinning globe with hot and cold colors. Players enter a name and scores go on a leaderboard, or they can practice with a button that shows the answer. Each correct country lights up on a zoomable world map and gets its name written on it. The home page is an animated valley with game cards, and players can build an avatar and turn music on or off.">
+<meta name="claude:search" content="Worldale is a geography quiz game with five separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, name the country from its outline, or find a daily mystery country on a spinning globe with hot and cold colors. Players enter a name and scores go on a leaderboard page, with one ranking across all games and one for each game, or they can practice with a button that shows the answer. Each correct country lights up on a zoomable world map and gets its name written on it. The home page is an animated valley with game cards, and players can build an avatar and turn music on or off.">
 <meta name="description" content="Name every country, flag, capital and outline in the world and watch each one get labeled on the map.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Worldale">
@@ -24,6 +24,7 @@
   </div>
   <div id="tools">
     <button type="button" id="me" aria-label="Your player"><span class="face"></span><b id="player"></b></button>
+    <button type="button" id="open-ranks" class="round-btn" aria-label="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 4 1 5 3.5 5.5M17 6h3c0 4-1 5-3.5 5.5M12 15v4M8 20h8"/></svg></button>
     <button type="button" id="music" class="round-btn" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="slash" d="M3 3l18 18"/></svg></button>
     <button type="button" id="open-settings" class="round-btn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
   </div>
@@ -44,7 +45,7 @@
   <div id="hero">
     <h1>Worldale</h1>
     <p id="hello">How well do you know the world?</p>
-    <button type="button" id="resume" hidden></button>
+    <div id="hero-buttons"><button type="button" id="resume" hidden></button><button type="button" id="see-ranks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 4 1 5 3.5 5.5M17 6h3c0 4-1 5-3.5 5.5M12 15v4M8 20h8"/></svg>Leaderboard</button></div>
   </div>
   <section id="cards" aria-label="Games">
       <button type="button" class="card" data-game="countries">
@@ -67,6 +68,16 @@
         <span class="art"><svg viewBox="0 0 200 110" aria-hidden="true"><g class="rings"><circle cx="100" cy="55" r="50"/><circle cx="100" cy="55" r="37"/><circle cx="100" cy="55" r="24"/></g><path class="q" d="M89 47c0-15 23-15 23 0 0 9-11 9-11 18M101 74v1"/><g class="lens"><circle cx="126" cy="50" r="17"/><path d="m138 63 15 17"/></g></svg></span>
         <b>Mystery</b><span class="what">Find today’s hidden country, hot or cold</span><span class="badge"></span>
       </button>
+  </section>
+  <section id="ranks" aria-labelledby="ranks-title" hidden>
+    <div id="ranks-head"><h2 id="ranks-title">Leaderboard</h2><button type="button" id="ranks-back">Back to games</button></div>
+    <div id="tabs" role="group" aria-label="Choose a leaderboard"></div>
+    <div id="ranks-body" aria-live="polite">
+      <p id="standing"></p>
+      <ol id="podium" aria-hidden="true"></ol>
+      <ol id="ranking"></ol>
+      <p class="note" id="ranks-note"></p>
+    </div>
   </section>
   <p id="foot"><button type="button" id="open-about">About and credits</button></p>
 </main>

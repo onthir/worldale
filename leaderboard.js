@@ -77,9 +77,9 @@
       if (flushing) await flushing.catch(() => {});
       return flush();
     },
-    async top(mode) {
+    async top(mode, limit = 50) {
       if (!project) return onDevice(mode);
-      const res = await query(mode, 50);
+      const res = await query(mode, limit);
       if (!res.ok) throw new Error(reason(res.status, await res.text().catch(() => '')));
       return best((await res.json()).filter(r => r.document).map(({ document: { fields: f } }) => ({
         name: f.name.stringValue, avatar: f.avatar?.stringValue, player: f.player.stringValue, correct: +f.correct.integerValue, ms: +f.ms.integerValue, rank: +f.rank.integerValue,

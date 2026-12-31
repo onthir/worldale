@@ -17,6 +17,8 @@ Run it locally with `npm start`, then open http://localhost:8000.
 
 The shared leaderboard needs a one time setup: see [LEADERBOARD.md](LEADERBOARD.md).
 
+The leaderboard page ranks players in each game and across all games, where every game is worth up to 100 points. Link straight to it with `#leaderboard`.
+
 Practice mode works with every game: a button shows the answer, there is no clock, and nothing goes on the leaderboard.
 
 The home page is an animated valley with a real spinning globe (`scene.js`). Players can build an avatar and change music, sound, animation and distance settings (`settings.js`). The music and sound effects are original and made live in the browser, with no audio files (`sound.js`).
