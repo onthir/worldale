@@ -105,6 +105,18 @@
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
     return ids[n % ids.length];
   }
+  // Practice deals out every country in a random order before any comes back, and keeps today's a secret.
+  function mysteryPractice() {
+    const pool = [...MODES.mystery.pool].filter(id => id !== mysteryOf(today()));
+    let seen = [];
+    try { seen = JSON.parse(recall('worldale-mystery-seen')) || []; } catch { /* start over */ }
+    if (!Array.isArray(seen)) seen = [];
+    let left = pool.filter(id => !seen.includes(id));
+    if (!left.length) { seen = seen.slice(-1); left = pool.filter(id => !seen.includes(id)); }
+    const id = shuffled(left)[0];
+    store('worldale-mystery-seen', JSON.stringify([...seen, id]));
+    return id;
+  }
   const playedToday = () => recall('worldale-mystery-day') === today();
   const boardOf = (m, day = today()) => (m === 'mystery' ? `mystery_${day}` : m);
   const answerId = () => game.queue[0] || game.found.at(-1);
@@ -361,7 +373,7 @@
     $('guess-label').textContent = m.label;
     $('picture').hidden = !t;
     $('question').hidden = !playing();
-    if (!t) { $('question').textContent = m.label; $('skip').hidden = $('where').hidden = true; }
+    if (!t) { $('question').textContent = m.label; $('where').hidden = true; $('skip').hidden = !(playing() && practicing()); $('skip').textContent = 'New country'; }
     else {
       if (mode === 'shapes') $('flag').removeAttribute('src');
       else if ($('flag').getAttribute('src') !== t.flag) $('flag').src = t.flag;
@@ -385,6 +397,7 @@
     }
     $('form').hidden = $('give-up').hidden = !playing();
     $('new').hidden = !over;
+    $('new').textContent = $('again').textContent = practicing() ? 'New country' : 'Play again';
     $('show').hidden = !(playing() && game.practice && !((t || round) && game.shown));
     $('show').textContent = t || round ? 'Show answer' : 'Show me a country';
     for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? `found ${c.region}` : !m.pool.has(c.id) ? 'other' : over ? 'missed' : c === marked() ? 'target' : '');
@@ -542,6 +555,7 @@
     $('guess').focus({ preventScroll: true });
   };
   $('skip').onclick = () => {
+    if (practicing()) return nextMystery();
     const seen = game.shown;
     game.shown = null;
     game.queue.push(game.queue.shift());
@@ -558,7 +572,7 @@
     $('confirm').showModal();
   };
   $('confirm').onclose = () => { if ($('confirm').returnValue === 'yes' && playing()) finish(); };
-  $('new').onclick = () => openStart();
+  $('new').onclick = () => (practicing() ? nextMystery() : openStart());
 
   // ---------- Clock ----------
   const elapsed = () => Math.max(0, (game.end || Date.now()) - game.start);
@@ -623,7 +637,7 @@
     $('result-title').textContent = round ? (solved ? 'You found it!' : 'Better luck next time!') : n === totalOf(m) ? 'You named them all!' : `Well played, ${name}!`;
     $('result-text').textContent = $('message').textContent;
     $('result-place').textContent = practice ? 'Ready for the real thing? Turn practice off to get on the leaderboard.' : n ? 'Saving your score…' : round ? 'A new country arrives tomorrow. Practice has as many as you like.' : 'Get at least one right to join the leaderboard.';
-    if (!practice && n && !round) { const b = best(); if (n > (b[m] || 0)) store('worldale-best', { ...b, [m]: n }); }
+    if (!practice && n && !round) { const b = best(); if (n > (b[m] || 0)) store('worldale-best', JSON.stringify({ ...b, [m]: n })); }
     if (n) { Sound.play('win'); FX.party(); }
     showMe();
     $('result').returnValue = 'map';
@@ -716,11 +730,11 @@
   }
   $('open-ranks').onclick = $('see-ranks').onclick = () => { Sound.play('tap'); showRanks(); scrollTo(0, 0); };
   $('ranks-back').onclick = () => showHome();
-  $('result').onclose = () => { const go = $('result').returnValue; if (go === 'again') openStart(); if (go === 'home') showHome(); };
+  $('result').onclose = () => { const go = $('result').returnValue; if (go === 'again') $('new').onclick(); if (go === 'home') showHome(); };
 
   // ---------- Home page and start screen ----------
   let chosen = 'countries';
-  const best = () => recall('worldale-best') || {};
+  const best = () => { try { return JSON.parse(recall('worldale-best')) || {}; } catch { return {}; } };
   const tidy = text => [...text.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 20).join('');
   const saveName = text => { const name = tidy(text); if (name) store('worldale-name', name); showMe(); };
   function showMe() {
@@ -780,21 +794,16 @@
   $('go-home').onclick = showHome;
   $('practice').onchange = startNote;
   $('name').oninput = () => $('name').setCustomValidity('');
-  $('start-form').onsubmit = e => {
-    e.preventDefault();
-    const name = tidy($('name').value);
-    if ($('go').disabled) return;
-    if (!name) { $('name').setCustomValidity('Please enter a name.'); $('name').reportValidity(); return; }
+  function begin(m, name, practice) {
     // Another tab may have started a game while this screen was open.
     const other = load();
-    if (other.start && !other.over) return location.reload();
-    store('worldale-name', name);
-    mode = chosen;
-    game = { mode, name, practice: $('practice').checked, shown: null, start: Date.now(), end: 0, over: false, found: [], queue: everyone(mode) };
+    if (other.start && !other.over && other.start !== game.start) return location.reload();
+    mode = m;
+    game = { mode, name, practice, shown: null, start: Date.now(), end: 0, over: false, found: [], queue: everyone(mode) };
     if (mode === 'mystery') {
       game.day = today();
-      game.queue = game.practice ? game.queue.slice(0, 1) : [mysteryOf(game.day)];
-      if (!game.practice) store('worldale-mystery-day', game.day);
+      game.queue = [practice ? mysteryPractice() : mysteryOf(game.day)];
+      if (!practice) store('worldale-mystery-day', game.day);
       spin = { lon: 15, lat: 20, zoom: 1 };
     }
     pinned = [];
@@ -804,6 +813,17 @@
     showMe(); showGame(); glide(home);
     Sound.play('start');
     $('guess').focus({ preventScroll: true });
+  }
+  // In Mystery practice, one press brings the next country without the start screen.
+  const practicing = () => mode === 'mystery' && game.practice;
+  const nextMystery = () => { begin('mystery', game.name, true); say('A new mystery country is waiting. Good luck!', true); };
+  $('start-form').onsubmit = e => {
+    e.preventDefault();
+    const name = tidy($('name').value);
+    if ($('go').disabled) return;
+    if (!name) { $('name').setCustomValidity('Please enter a name.'); $('name').reportValidity(); return; }
+    store('worldale-name', name);
+    begin(chosen, name, $('practice').checked);
   };
 
   // ---------- Player, settings and other windows ----------
