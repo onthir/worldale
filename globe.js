@@ -117,19 +117,27 @@
       };
       g.lineJoin = 'round';
       g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI);
-      g.fillStyle = '#86c9e6'; g.fill();
+      const sea = g.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
+      sea.addColorStop(0, '#4f8dff'); sea.addColorStop(0.55, '#1d4fff'); sea.addColorStop(1, '#1430c4');
+      g.fillStyle = sea; g.fill();
       g.beginPath();
       for (const v of grid) if (seen(v)) trace(v);
-      g.strokeStyle = 'rgb(255 255 255 / .35)'; g.lineWidth = 0.6; g.stroke();
-      paint(land, '#dcdcdc', '#8fb4c4');
+      g.strokeStyle = 'rgb(255 255 255 / .22)'; g.lineWidth = 0.6; g.stroke();
+      paint(land, '#a9b8ea', '#5c74cc');
       // Skip what is behind the globe or off screen.
       const far = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy)), limit = Math.asin(Math.min(1, far / r));
       for (const c of order) {
         const i = info.get(c.id);
-        if (angle(front, i.v) - i.reach < limit) paint(i.shape, fill(c) || '#fff', '#7fa3b3');
+        if (angle(front, i.v) - i.reach < limit) paint(i.shape, fill(c) || '#edf1ff', '#1a1446');
       }
       g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI);
-      g.strokeStyle = '#4f94b3'; g.lineWidth = 1.5; g.stroke();
+      // Light from the upper left and shade on the far side make it look round.
+      if (r < 900) {
+        const shade = g.createRadialGradient(cx - r * 0.4, cy - r * 0.45, r * 0.2, cx, cy, r * 1.02);
+        shade.addColorStop(0, 'rgb(255 255 255 / .2)'); shade.addColorStop(0.45, 'rgb(255 255 255 / 0)'); shade.addColorStop(0.8, 'rgb(20 10 80 / .06)'); shade.addColorStop(1, 'rgb(20 10 80 / .38)');
+        g.fillStyle = shade; g.fill();
+      }
+      g.strokeStyle = 'rgb(255 255 255 / .75)'; g.lineWidth = 2.5; g.stroke();
       return c => {
         const { v, at } = info.get(c.id), t = angle(front, v);
         return { x: cx + dot(v, right) * r, y: cy - dot(v, up) * r, px: c.size / miller.k * r * Math.cos(at[1] * RAD) * Math.max(0.2, Math.cos(t)), front: t < 1.5 };

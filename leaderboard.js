@@ -30,10 +30,10 @@
   const query = (mode, limit) => call(`${root}:runQuery`, { structuredQuery: {
     from: [{ collectionId: `scores_${mode}` }], orderBy: [{ field: { fieldPath: 'rank' }, direction: 'DESCENDING' }], limit,
   } });
-  async function send({ id, mode, name, player, correct, ms, rank }) {
+  async function send({ id, mode, name, player, correct, ms, rank, avatar }) {
     const int = n => ({ integerValue: String(n) });
     const res = await call(`${root}/scores_${mode}?documentId=${id}`, {
-      fields: { name: { stringValue: name }, player: { stringValue: player }, correct: int(correct), ms: int(ms), rank: int(rank) },
+      fields: { name: { stringValue: name }, player: { stringValue: player }, correct: int(correct), ms: int(ms), rank: int(rank), ...(avatar && { avatar: { stringValue: avatar } }) },
     });
     if (res.ok || res.status === 409) return true;       // 409: it already arrived on an earlier try
     // Refused. If the board itself can be read, the score is the problem and trying again cannot help.
@@ -64,9 +64,9 @@
     shared: !!project,
     me,
     // Resolves to true once the score is on the board, false if it was refused. Rejects if it has to wait.
-    async add(mode, name, correct, ms) {
+    async add(mode, name, correct, ms, avatar) {
       ms = Math.min(MAX_MS, Math.max(0, Math.round(ms)));
-      const s = { id: newId(), mode, name, player: me, correct, ms, rank: (mode.startsWith('mystery') ? 198 - correct : correct) * (MAX_MS + 1) + MAX_MS - ms };
+      const s = { id: newId(), mode, name, avatar, player: me, correct, ms, rank: (mode.startsWith('mystery') ? 198 - correct : correct) * (MAX_MS + 1) + MAX_MS - ms };
       if (!project) {
         write(`worldale-board-${mode}`, best([...read(`worldale-board-${mode}`, []), { ...s, player: name.toLowerCase() }]).slice(0, 50));
         return true;
@@ -80,7 +80,7 @@
       const res = await query(mode, 50);
       if (!res.ok) throw new Error(reason(res.status, await res.text().catch(() => '')));
       return best((await res.json()).filter(r => r.document).map(({ document: { fields: f } }) => ({
-        name: f.name.stringValue, player: f.player.stringValue, correct: +f.correct.integerValue, ms: +f.ms.integerValue, rank: +f.rank.integerValue,
+        name: f.name.stringValue, avatar: f.avatar?.stringValue, player: f.player.stringValue, correct: +f.correct.integerValue, ms: +f.ms.integerValue, rank: +f.rank.integerValue,
       })));
     },
   };

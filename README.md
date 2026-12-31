@@ -1,6 +1,6 @@
 # Worldale
 
-Five separate timed games about the countries of the world. Enter a name, pick a game and climb its leaderboard. Each correct answer turns green and gets labeled on the map.
+Five separate timed games about the countries of the world. Enter a name, pick a game and climb its leaderboard. Each correct answer lights up in its continent's color and gets labeled on the map.
 
 * **Countries**: name every country in the world
 * **Flags**: name the country for each flag
@@ -18,6 +18,8 @@ Run it locally with `npm start`, then open http://localhost:8000.
 The shared leaderboard needs a one time setup: see [LEADERBOARD.md](LEADERBOARD.md).
 
 Practice mode works with every game: a button shows the answer, there is no clock, and nothing goes on the leaderboard.
+
+The home page is an animated valley with a real spinning globe (`scene.js`). Players can build an avatar and change music, sound, animation and distance settings (`settings.js`). The music and sound effects are original and made live in the browser, with no audio files (`sound.js`).
 
 ## Credits
 

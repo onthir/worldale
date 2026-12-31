@@ -7,9 +7,10 @@ service cloud.firestore {
       function mystery() { return board.matches('scores_mystery_20[0-9]{6}'); }
       function known() { return mystery() || board in ['scores_countries', 'scores_flags', 'scores_capitals', 'scores_shapes']; }
       function valid(s) {
-        return s.keys().hasOnly(['name', 'player', 'correct', 'ms', 'rank'])
+        return s.keys().hasOnly(['name', 'player', 'correct', 'ms', 'rank', 'avatar'])
           && s.name is string && s.name.size() >= 1 && s.name.size() <= 20
           && s.player is string && s.player.size() >= 8 && s.player.size() <= 40
+          && (!('avatar' in s) || (s.avatar is string && s.avatar.matches('a[0-7]c[0-7]h[0-7]')))
           && s.correct is int && s.correct >= 1 && s.correct <= (board == 'scores_shapes' ? 168 : 197)
           && s.ms is int && s.ms >= s.correct * 500 && s.ms <= 99999999
           && s.rank == (mystery() ? 198 - s.correct : s.correct) * 100000000 + 99999999 - s.ms;
