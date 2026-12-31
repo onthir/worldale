@@ -19,13 +19,18 @@
       return await fetch(`${host}/v1/${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, signal: stop.signal });
     } finally { clearTimeout(timer); }
   };
+  const query = (mode, limit) => call(`${root}:runQuery`, { structuredQuery: {
+    from: [{ collectionId: `scores_${mode}` }], orderBy: [{ field: { fieldPath: 'rank' }, direction: 'DESCENDING' }], limit,
+  } });
   async function send({ id, mode, name, player, correct, ms, rank }) {
     const int = n => ({ integerValue: String(n) });
     const res = await call(`${root}/scores_${mode}?documentId=${id}`, {
       fields: { name: { stringValue: name }, player: { stringValue: player }, correct: int(correct), ms: int(ms), rank: int(rank) },
     });
     if (res.ok || res.status === 409) return true;       // 409: it already arrived on an earlier try
-    if (res.status === 400 || res.status === 403) return false; // refused, so trying again cannot help
+    // Refused. If the board itself can be read, the score is the problem and trying again cannot help.
+    // If not, the database is not set up yet, so the score waits.
+    if ((res.status === 400 || res.status === 403) && (await query(mode, 1)).ok) return false;
     throw new Error(`leaderboard ${res.status}`);
   }
 
@@ -64,9 +69,7 @@
     },
     async top(mode) {
       if (!project) return best(read(`worldale-board-${mode}`, []));
-      const res = await call(`${root}:runQuery`, { structuredQuery: {
-        from: [{ collectionId: `scores_${mode}` }], orderBy: [{ field: { fieldPath: 'rank' }, direction: 'DESCENDING' }], limit: 50,
-      } });
+      const res = await query(mode, 50);
       if (!res.ok) throw new Error(`leaderboard ${res.status}`);
       return best((await res.json()).filter(r => r.document).map(({ document: { fields: f } }) => ({
         name: f.name.stringValue, player: f.player.stringValue, correct: +f.correct.integerValue, ms: +f.ms.integerValue, rank: +f.rank.integerValue,

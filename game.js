@@ -592,7 +592,7 @@
     let place = '';
     const posted = n ? Leaderboard.add(board, name, n, ms) : Promise.resolve();
     const rows = posted.then(ok => { if (ok === false) place = 'This score could not be accepted by the leaderboard.'; },
-      () => { place = 'No connection to the leaderboard. Your score is kept and will be sent next time you open the game.'; }).then(() => Leaderboard.top(board));
+      () => { place = 'The leaderboard could not be reached. Your score is kept and will be sent next time you open the game.'; }).then(() => Leaderboard.top(board));
     await showBoard(boards[1], m, rows);
     if (!n) return;
     const list = await rows.catch(() => []);
