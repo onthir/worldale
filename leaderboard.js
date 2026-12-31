@@ -60,23 +60,25 @@
     return rows.sort((a, b) => b.rank - a.rank).filter(r => !seen.has(r.player) && seen.add(r.player));
   };
 
+  const onDevice = mode => best(read(`worldale-board-${mode}`, []));
+
   window.Leaderboard = {
+    onDevice,
     shared: !!project,
     me,
     // Resolves to true once the score is on the board, false if it was refused. Rejects if it has to wait.
     async add(mode, name, correct, ms, avatar) {
       ms = Math.min(MAX_MS, Math.max(0, Math.round(ms)));
       const s = { id: newId(), mode, name, avatar, player: me, correct, ms, rank: (mode.startsWith('mystery') ? 198 - correct : correct) * (MAX_MS + 1) + MAX_MS - ms };
-      if (!project) {
-        write(`worldale-board-${mode}`, best([...read(`worldale-board-${mode}`, []), { ...s, player: name.toLowerCase() }]).slice(0, 50));
-        return true;
-      }
+      // Always kept on this device too, to show when the shared board cannot be reached.
+      write(`worldale-board-${mode}`, best([...onDevice(mode), { ...s, player: name.toLowerCase() }]).slice(0, 50));
+      if (!project) return true;
       write('worldale-pending', [...read('worldale-pending', []), s].slice(-20));
       if (flushing) await flushing.catch(() => {});
       return flush();
     },
     async top(mode) {
-      if (!project) return best(read(`worldale-board-${mode}`, []));
+      if (!project) return onDevice(mode);
       const res = await query(mode, 50);
       if (!res.ok) throw new Error(reason(res.status, await res.text().catch(() => '')));
       return best((await res.json()).filter(r => r.document).map(({ document: { fields: f } }) => ({

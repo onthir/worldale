@@ -572,7 +572,7 @@
   // ---------- Leaderboards ----------
   const boards = document.querySelectorAll('.board');
   // Shared boards know a player by browser, device boards by name.
-  const mine = r => r.player === (Leaderboard.shared ? Leaderboard.me : game.name.toLowerCase());
+  const mine = r => r.player === Leaderboard.me || r.player === game.name.toLowerCase();
   async function showBoard(box, m, rows) {
     const h = document.createElement('h3'), note = document.createElement('p'), round = m === 'mystery';
     h.textContent = round ? 'Today’s Mystery leaderboard' : `${MODES[m].title} leaderboard`;
@@ -583,7 +583,7 @@
     const turn = box.turn = {}; // ignore a slow answer for a board that is no longer shown
     try { rows = await (rows || Leaderboard.top(boardOf(m))); } catch (e) { rows = null; why = /^(the|Firestore) /.test(e.message) ? ` Reason: ${e.message}.` : ' Reason: no answer from the database. A connection problem or an ad blocker can cause this.'; }
     if (box.turn !== turn) return;
-    if (!rows) { note.textContent = `The leaderboard could not be loaded. You can still play.${why}`; return; }
+    if (!rows) rows = Leaderboard.onDevice(boardOf(m));
     const list = document.createElement('ol');
     rows.slice(0, 20).forEach((r, i) => {
       const li = document.createElement('li');
@@ -598,7 +598,7 @@
       if (mine(r)) li.className = 'mine';
       list.append(li);
     });
-    note.textContent = (rows.length ? round ? 'Fewest guesses wins. Ties go to the fastest time.' : 'Most correct wins. Ties go to the fastest time.' : 'No scores yet. Be the first!')
+    note.textContent = why ? `The shared leaderboard could not be loaded, so ${rows.length ? 'these scores are from this device only' : 'only scores from this device are shown, and there are none yet'}.${why}` : (rows.length ? round ? 'Fewest guesses wins. Ties go to the fastest time.' : 'Most correct wins. Ties go to the fastest time.' : 'No scores yet. Be the first!')
       + (Leaderboard.shared ? '' : ' Scores are saved on this device only for now.');
     box.replaceChildren(h, list, note);
   }
