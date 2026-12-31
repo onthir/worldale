@@ -15,6 +15,8 @@ Run it locally with `npm start`, then open http://localhost:8000.
 
 `data.js` and `flags/` are generated. To rebuild it: `npm install && npm run data`.
 
+After changing a script, style or icon, run `npm run stamp`. It updates the links in `index.html` so browsers fetch the new files right away instead of mixing them with saved old ones.
+
 The shared leaderboard needs a one time setup: see [LEADERBOARD.md](LEADERBOARD.md).
 
 The leaderboard page ranks players in each game and across all games, where every game is worth up to 100 points. Link straight to it with `#leaderboard`.

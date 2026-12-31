@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "data": "node tools/build-data.mjs",
-    "start": "python3 -m http.server 8000"
+    "start": "python3 -m http.server 8000",
+    "stamp": "node tools/stamp.mjs"
   },
   "devDependencies": {
     "d3-geo": "3.1.1",
