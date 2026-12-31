@@ -19,6 +19,14 @@
       return await fetch(`${host}/v1/${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, signal: stop.signal });
     } finally { clearTimeout(timer); }
   };
+  // Says in plain words why the database refused, to help whoever sets it up.
+  const reason = (status, text) =>
+    /datastore mode/i.test(text) ? 'the database is in Datastore mode, not Native mode'
+      : /SERVICE_DISABLED|has not been used|is disabled/i.test(text) ? 'Firestore is not turned on for this project'
+      : status === 404 ? 'the Firestore database has not been created'
+      : /insufficient permissions/i.test(text) ? 'the database rules have not been published'
+      : status === 429 ? 'the free daily limit has been reached'
+      : `the database answered with error ${status}`;
   const query = (mode, limit) => call(`${root}:runQuery`, { structuredQuery: {
     from: [{ collectionId: `scores_${mode}` }], orderBy: [{ field: { fieldPath: 'rank' }, direction: 'DESCENDING' }], limit,
   } });
@@ -70,7 +78,7 @@
     async top(mode) {
       if (!project) return best(read(`worldale-board-${mode}`, []));
       const res = await query(mode, 50);
-      if (!res.ok) throw new Error(`leaderboard ${res.status}`);
+      if (!res.ok) throw new Error(reason(res.status, await res.text().catch(() => '')));
       return best((await res.json()).filter(r => r.document).map(({ document: { fields: f } }) => ({
         name: f.name.stringValue, player: f.player.stringValue, correct: +f.correct.integerValue, ms: +f.ms.integerValue, rank: +f.rank.integerValue,
       })));

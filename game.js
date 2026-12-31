@@ -549,10 +549,11 @@
     note.className = 'note';
     note.textContent = 'Loading…';
     box.replaceChildren(h, note);
+    let why = '';
     const turn = box.turn = {}; // ignore a slow answer for a board that is no longer shown
-    try { rows = await (rows || Leaderboard.top(boardOf(m))); } catch { rows = null; }
+    try { rows = await (rows || Leaderboard.top(boardOf(m))); } catch (e) { rows = null; why = /^(the|Firestore) /.test(e.message) ? ` Reason: ${e.message}.` : ' Reason: no answer from the database. A connection problem or an ad blocker can cause this.'; }
     if (box.turn !== turn) return;
-    if (!rows) { note.textContent = 'The leaderboard could not be loaded. You can still play.'; return; }
+    if (!rows) { note.textContent = `The leaderboard could not be loaded. You can still play.${why}`; return; }
     const list = document.createElement('ol');
     rows.slice(0, 20).forEach((r, i) => {
       const li = document.createElement('li');
