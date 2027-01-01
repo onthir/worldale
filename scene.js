@@ -24,6 +24,7 @@
   };
   const SHAPES = ['IT', 'BR', 'IN', 'AU', 'JP', 'NO', 'ZA', 'MX', 'TH', 'GB'], FLAGS = ['BR', 'JP', 'ZA', 'CA', 'KE', 'KR', 'JM', 'SE', 'IN', 'NP', 'GR', 'MX', 'BB', 'CH', 'SC'];
   $('art-countries').innerHTML = outline('BR', [8, 22, 62, 70]) + outline('IN', [74, 12, 56, 62]) + outline('AU', [132, 48, 62, 50]);
+  $('art-pinpoint').innerHTML = outline('AU', [44, 14, 116, 90]);
   let shape = 0, flag = 0;
   function swap() {
     $('art-shapes').innerHTML = `<g class="flip">${outline(SHAPES[shape++ % SHAPES.length], [40, 8, 120, 94])}</g>`;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Worldale</title>
-<meta name="claude:search" content="Worldale is a geography quiz game with five separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, name the country from its outline, or find a daily mystery country on a spinning globe with hot and cold colors. Players enter a name and scores go on a leaderboard page, with one ranking across all games and one for each game, or they can practice with a button that shows the answer. Each correct country lights up on a zoomable world map and gets its name written on it. The home page is an animated valley with game cards, and players can build an avatar and turn music on or off.">
+<meta name="claude:search" content="Worldale is a geography quiz game with six separate timed games: name all 197 countries from memory, name the country for each flag, name each capital city, name the country from its outline, find a daily mystery country on a spinning globe with hot and cold colors, or click where a named country is on the map and see how far off each guess was. Players enter a name and scores go on a leaderboard page, with one ranking across all games and one for each game, or they can practice with a button that shows the answer. Each correct country lights up on a zoomable world map and gets its name written on it. The home page is an animated valley with game cards, and players can build an avatar and turn music on or off.">
 <meta name="description" content="Name every country, flag, capital and outline in the world and watch each one get labeled on the map.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Worldale">
@@ -12,7 +12,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.svg?v=4a10d19ed3" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=50c34c54e8">
+<link rel="stylesheet" href="style.css?v=23ab854303">
 </head>
 <body class="at-home finds-open">
 <header id="top">
@@ -67,6 +67,10 @@
       <button type="button" class="card" data-game="mystery">
         <span class="art"><svg viewBox="0 0 200 110" aria-hidden="true"><g class="rings"><circle cx="100" cy="55" r="50"/><circle cx="100" cy="55" r="37"/><circle cx="100" cy="55" r="24"/></g><path class="q" d="M89 47c0-15 23-15 23 0 0 9-11 9-11 18M101 74v1"/><g class="lens"><circle cx="126" cy="50" r="17"/><path d="m138 63 15 17"/></g></svg></span>
         <b>Mystery</b><span class="what">Find today’s hidden country, hot or cold</span><span class="badge"></span>
+      </button>
+      <button type="button" class="card" data-game="pinpoint">
+        <span class="art"><svg viewBox="0 0 200 110" aria-hidden="true"><g id="art-pinpoint"></g><g class="ripple"><ellipse cx="104" cy="74" rx="20" ry="8"/></g><path class="pin" d="M104 74C92 54 84 47 84 35a20 20 0 0 1 40 0c0 12-8 19-20 39zM104 27a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/></svg></span>
+        <b>Pinpoint</b><span class="what">Click where the country is on the map</span><span class="badge"></span>
       </button>
   </section>
   <section id="ranks" aria-labelledby="ranks-title" hidden>
@@ -170,7 +174,7 @@
   <label class="switch"><span><b>Sound effects</b></span><input type="checkbox" role="switch" data-set="sounds"></label>
   <label class="slide"><span>Effects volume</span><input type="range" min="0" max="100" step="5" data-set="soundVolume"></label>
   <label class="switch"><span><b>Animations</b>Moving scenery, confetti and gliding maps</span><input type="checkbox" role="switch" data-set="motion"></label>
-  <label class="switch"><span><b>Miles</b>Show Mystery distances in miles, not kilometers</span><input type="checkbox" role="switch" data-set="miles"></label>
+  <label class="switch"><span><b>Miles</b>Show distances in miles, not kilometers</span><input type="checkbox" role="switch" data-set="miles"></label>
   <button type="button" class="main done">Done</button>
 </dialog>
 
@@ -201,10 +205,10 @@
 <script src="config.js?v=af766a2030"></script>
 <script src="settings.js?v=b799e820ef"></script>
 <script src="sound.js?v=8f2cba0d22"></script>
-<script src="leaderboard.js?v=75770b7f74"></script>
+<script src="leaderboard.js?v=179cfca9ed"></script>
 <script src="data.js?v=0743cb1310"></script>
 <script src="globe.js?v=c6d0e7661b"></script>
-<script src="game.js?v=011386345f"></script>
-<script src="scene.js?v=95611a70ba"></script>
+<script src="game.js?v=b58463febd"></script>
+<script src="scene.js?v=d6405a9aea"></script>
 </body>
 </html>

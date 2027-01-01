@@ -7,7 +7,8 @@
     flags: { how: 'You see a flag and type the country it belongs to.', hint: 'Type the country', label: 'Which country has this flag?', noun: 'flags', title: 'Flags', asks: true },
     capitals: { how: 'A country glows on the map and you type its capital city.', hint: 'Type the capital', label: 'Name the capital', noun: 'capitals', title: 'Capitals', asks: true },
     shapes: { how: 'You see an outline and type the country it belongs to.', hint: 'Type the country', label: 'Which country has this shape?', noun: 'shapes', title: 'Shapes', asks: true },
-    mystery: { how: 'Guess any country. The globe shows how hot or cold you are.', hint: 'Type a country', label: 'Guess the mystery country', noun: 'guesses', title: 'Mystery' },
+    mystery: { how: 'Guess any country. The globe shows how hot or cold you are.', hint: 'Type a country', label: 'Guess the mystery country', noun: 'guesses', title: 'Mystery', daily: true },
+    pinpoint: { how: 'You get a country’s name and click where it is on the map. Each miss shows how close you are.', hint: '', label: 'Click the country on the map', noun: 'guesses', title: 'Pinpoint', daily: true },
   };
   // The countries each game asks about. Shapes leaves out tiny ones, whose outlines are only a few points.
   for (const m in MODES) MODES[m].pool = new Set(countries.filter(c => m !== 'shapes' || c.area >= 2).map(c => c.id));
@@ -88,11 +89,11 @@
   const everyone = m => shuffled([...MODES[m].pool]);
   const idle = () => ({ mode: 'countries', name: '', practice: false, shown: null, start: 0, end: 0, over: false, found: [], queue: [] });
 
-  // ---------- Mystery ----------
-  // In Mystery, found holds the guesses and queue holds just the hidden country until it is guessed.
+  // ---------- Daily games: Mystery and Pinpoint ----------
+  // In these, found holds the guesses and queue holds just the hidden country until it is guessed.
   const today = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
   // Everyone gets the same country each day, and none repeats until all 197 have been used.
-  function mysteryOf(day) {
+  function mysteryOf(day, ahead = 0) {
     const n = Math.round(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6)) / 864e5);
     let seed = Math.floor(n / countries.length) + 1;
     const random = () => { // mulberry32
@@ -103,22 +104,26 @@
     };
     const ids = countries.map(c => c.id).sort();
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    return ids[n % ids.length];
+    return ids[(n + ahead) % ids.length];
   }
+  // Pinpoint takes a country half a cycle ahead in the same order, so the two daily games never share one.
+  const dailyOf = (m, day) => mysteryOf(day, m === 'pinpoint' ? 98 : 0);
   // Practice deals out every country in a random order before any comes back, and keeps today's a secret.
-  function mysteryPractice() {
-    const pool = [...MODES.mystery.pool].filter(id => id !== mysteryOf(today()));
+  function practiceOf(m) {
+    const key = `worldale-${m}-seen`, pool = [...MODES[m].pool].filter(id => id !== dailyOf(m, today()));
     let seen = [];
-    try { seen = JSON.parse(recall('worldale-mystery-seen')) || []; } catch { /* start over */ }
+    try { seen = JSON.parse(recall(key)) || []; } catch { /* start over */ }
     if (!Array.isArray(seen)) seen = [];
     let left = pool.filter(id => !seen.includes(id));
     if (!left.length) { seen = seen.slice(-1); left = pool.filter(id => !seen.includes(id)); }
     const id = shuffled(left)[0];
-    store('worldale-mystery-seen', JSON.stringify([...seen, id]));
+    store(key, JSON.stringify([...seen, id]));
     return id;
   }
-  const playedToday = () => recall('worldale-mystery-day') === today();
-  const boardOf = (m, day = today()) => (m === 'mystery' ? `mystery_${day}` : m);
+  const playedToday = m => recall(`worldale-${m}-day`) === today();
+  // The database rules already allow one fewest guesses board per day, named mystery_ and a date.
+  // Pinpoint uses the same kind with 50 years added to the date, so it needs no new rules.
+  const boardOf = (m, day = today()) => (m === 'mystery' ? `mystery_${day}` : m === 'pinpoint' ? `mystery_${+day + 500000}` : m);
   const answerId = () => game.queue[0] || game.found.at(-1);
   // Pale is far, dark red is touching.
   const HEAT = [[0, [128, 0, 32]], [0.04, [189, 0, 38]], [0.13, [240, 59, 32]], [0.3, [253, 141, 60]], [0.55, [254, 204, 92]], [1, [255, 243, 200]]];
@@ -135,7 +140,7 @@
       const s = JSON.parse(recall(GAME));
       if (!s || !Object.hasOwn(MODES, s.mode) || !(s.start > 0) || !Array.isArray(s.found)) return idle();
       const { pool } = MODES[s.mode];
-      if (s.mode === 'mystery') {
+      if (MODES[s.mode].daily) {
         const guesses = [...new Set(s.found)].filter(id => pool.has(id)), hidden = [s.queue?.[0]].filter(id => pool.has(id) && !guesses.includes(id));
         if (!hidden.length && !s.over) return idle();
         return { mode: s.mode, name: String(s.name), practice: !!s.practice, shown: s.practice && hidden.includes(s.shown) ? s.shown : null, day: String(s.day), start: s.start, end: s.end || 0, over: !!s.over, found: guesses, queue: hidden };
@@ -306,9 +311,9 @@
   let pinned = [];
   function draw() {
     if (!map.clientWidth) return;
-    const have = new Set(game.found), a = clear(), vw = a.left + a.w, taken = [], round = mode === 'mystery';
+    const have = new Set(game.found), a = clear(), vw = a.left + a.w, taken = [], round = mode === 'mystery', daily = MODES[mode].daily, picking = mode === 'pinpoint' && playing();
     let spotOf = c => ({ x: c.at[0] * view.k + view.x, y: c.at[1] * view.k + view.y, px: c.size * view.k, front: true });
-    const color = c => (!round ? (have.has(c.id) ? REGION[c.region] : '') : c.id === answerId() ? (have.has(c.id) ? '#16e08a' : playing() && !game.shown ? '' : '#ff4fd8') : have.has(c.id) ? heat(away(c)) : '');
+    const color = c => (!daily ? (have.has(c.id) ? REGION[c.region] : '') : c.id === answerId() ? (have.has(c.id) ? '#16e08a' : playing() && !game.shown ? '' : '#ff4fd8') : have.has(c.id) ? heat(away(c)) : '');
     if (round) {
       spotOf = Globe.draw($('globe'), { width: map.clientWidth, height: map.clientHeight, cx: a.left + a.w / 2, cy: a.top + a.h / 2, r: radius(), lon: spin.lon, lat: spin.lat, fill: color, quick: moving || pointers.size > 0 });
     } else $('world').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
@@ -316,7 +321,7 @@
     const asked = marked();
     const first = [...(asked ? [asked.id] : []), ...pinned];
     const rank = c => { const i = first.indexOf(c.id); return i < 0 ? first.length : i; };
-    const shown = countries.filter(c => (game.over && (round ? c.id === answerId() : MODES[mode].pool.has(c.id))) || have.has(c.id) || c === asked)
+    const shown = countries.filter(c => (game.over && (daily ? c.id === answerId() : MODES[mode].pool.has(c.id))) || have.has(c.id) || c === asked)
       .sort((p, q) => rank(p) - rank(q) || q.area - p.area);
     const hidden = new Set(countries);
     const hits = b => taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
@@ -350,23 +355,33 @@
       c.label.style.transform = `translate(${spot[0]}px,${spot[1]}px)`;
     }
     for (const c of hidden) c.label.hidden = true;
-    for (const c of countries) if (!shown.includes(c)) c.dot.hidden = true;
+    for (const c of countries) if (!shown.includes(c)) {
+      // In Pinpoint every tiny country has a dot to click.
+      const { x, y, px } = spotOf(c);
+      c.dot.hidden = !(picking && px < 9 && x > a.left && x < vw && y > a.top && y < a.top + a.h);
+      if (c.dot.hidden) continue;
+      c.dot.className = 'spot';
+      c.dot.style.background = '';
+      c.dot.style.transform = `translate(${x}px,${y}px)`;
+    }
   }
 
   // ---------- Panel ----------
   function render() {
     const { found, over } = game, have = new Set(found), t = target(), m = MODES[mode];
-    const round = mode === 'mystery';
-    $('score').textContent = round ? `${found.length} ${found.length === 1 ? 'guess' : 'guesses'}` : `${found.length} / ${totalOf(mode)}`;
-    $('globe').hidden = $('guesses').hidden = !round;
+    const round = mode === 'mystery', { daily } = m, pin = mode === 'pinpoint';
+    $('score').textContent = daily ? `${found.length} ${found.length === 1 ? 'guess' : 'guesses'}` : `${found.length} / ${totalOf(mode)}`;
+    $('globe').hidden = !round;
+    $('guesses').hidden = !daily;
     $('shapes').style.display = round ? 'none' : '';
-    $('regions').hidden = round;
-    map.classList.toggle('round', round);
-    if (round) listGuesses();
+    $('regions').hidden = daily;
+    map.classList.toggle('picking', pin && !over);
+    document.body.classList.toggle('pinpoint', pin);
+    if (daily) listGuesses();
     $('title').textContent = m.title;
-    $('finds-title').textContent = round ? 'My guesses, closest first' : over ? 'Found and missed' : 'My finds';
-    $('progress').style.setProperty('--p', round ? 0 : found.length / totalOf(mode));
-    $('progress').classList.toggle('plain', round);
+    $('finds-title').textContent = daily ? 'My guesses, closest first' : over ? 'Found and missed' : 'My finds';
+    $('progress').style.setProperty('--p', daily ? 0 : found.length / totalOf(mode));
+    $('progress').classList.toggle('plain', !!daily);
     $('dock').dataset.game = mode;
     tick();
     $('guess').placeholder = m.hint;
@@ -374,7 +389,17 @@
     $('picture').hidden = !t;
     $('question').hidden = !playing();
     if (!t) { $('question').textContent = m.label; $('where').hidden = true; $('skip').hidden = !(playing() && practicing()); $('skip').textContent = 'New country'; }
-    else {
+    if (pin && playing()) {
+      const c = byId.get(answerId()), b = document.createElement('b');
+      b.textContent = inText(c);
+      $('question').replaceChildren('Where is ', b, '?');
+      $('picture').hidden = false;
+      $('picture').className = mode;
+      $('flag').src = c.flag;
+      $('flag').alt = '';
+      if (!$('message').textContent) say('Click it on the map. Zoom in for the small ones.', true);
+    }
+    if (t) {
       if (mode === 'shapes') $('flag').removeAttribute('src');
       else if ($('flag').getAttribute('src') !== t.flag) $('flag').src = t.flag;
       $('flag').alt = mode === 'flags' ? 'The flag to guess' : '';
@@ -395,12 +420,14 @@
       $('where').hidden = mode !== 'capitals';
       if (mode !== 'shapes' && game.queue[1]) new Image().src = byId.get(game.queue[1]).flag; // ready before it is needed
     }
-    $('form').hidden = $('give-up').hidden = !playing();
+    $('form').hidden = !playing() || pin;
+    $('give-up').hidden = !playing();
     $('new').hidden = !over;
     $('new').textContent = $('again').textContent = practicing() ? 'New country' : 'Play again';
-    $('show').hidden = !(playing() && game.practice && !((t || round) && game.shown));
-    $('show').textContent = t || round ? 'Show answer' : 'Show me a country';
-    for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? `found ${c.region}` : !m.pool.has(c.id) ? 'other' : over ? 'missed' : c === marked() ? 'target' : '');
+    $('show').hidden = !(playing() && game.practice && !((t || daily) && game.shown));
+    $('show').textContent = t || daily ? 'Show answer' : 'Show me a country';
+    for (const c of countries) c.path.style.fill = !pin ? '' : have.has(c.id) ? (c.id === answerId() ? '#16e08a' : heat(away(c))) : over && c.id === answerId() ? '#ff4fd8' : '';
+    for (const c of countries) c.path.setAttribute('class', have.has(c.id) ? `found ${c.region}` : !m.pool.has(c.id) ? 'other' : over && !daily ? 'missed' : c === marked() ? 'target' : '');
     const newest = [...found].reverse().map(id => byId.get(id));
     for (const [name, r] of Object.entries(regions)) {
       const mine = newest.filter(c => c.region === name);
@@ -456,23 +483,26 @@
       name.textContent = c.name;
       d.textContent = hit ? 'Found it!' : far(km);
       if (hit) li.className = 'answer';
-      b.type = 'button'; b.title = 'Show on globe';
+      b.type = 'button'; b.title = 'Show on map';
       b.append(dot, img, name, d);
       b.onclick = () => goTo(c);
       li.append(b);
       return li;
     }));
   }
-  function guessMystery(c, note) {
+  function guessDaily(c, note = '') {
     const before = game.found.length ? away(byId.get(game.found.at(-1))) : null;
     $('guess').value = '';
     game.found.push(c.id);
     pinned = [c.id];
-    if (c.id === game.queue[0]) { game.queue = []; turnTo(c); cheer(c); return finish(); }
+    const pin = mode === 'pinpoint', goal = byId.get(answerId());
+    if (c.id === game.queue[0]) { game.queue = []; if (!pin) turnTo(c); cheer(c); return finish(); }
     Sound.play('tap');
     const km = away(c), trend = before === null ? '' : km < before ? ' Warmer!' : km > before ? ' Colder.' : ' Just as close.';
-    say(km === 0 ? `${note}${c.name} touches the mystery country!${trend}` : `${note}${c.name} is ${far(km)} away.${trend}`, true);
-    save(); render(); turnTo(c);
+    if (pin) say(km === 0 ? `That’s ${inText(c)}, right next to ${inText(goal)}!${trend}` : `That’s ${inText(c)}. You are ${far(km)} from ${inText(goal)}.${trend}`, true);
+    else say(km === 0 ? `${note}${c.name} touches the mystery country!${trend}` : `${note}${c.name} is ${far(km)} away.${trend}`, true);
+    save(); render();
+    if (!pin) turnTo(c);
   }
 
   // Bring the highlighted country into view if you have zoomed away from it.
@@ -511,7 +541,7 @@
       return say(`${note}Not ${inText(named)}. Give it another try!`);
     }
     if (game.found.includes(id)) { $('guess').value = ''; pinned = [id]; redraw(); return say(`${named.name} is already guessed!`); }
-    if (mode === 'mystery') return guessMystery(named, note);
+    if (mode === 'mystery') return guessDaily(named, note);
     correct(named, note);
   }
   $('form').onsubmit = e => {
@@ -541,21 +571,22 @@
   $('show').onclick = () => {
     if (!playing() || !game.practice) return;
     const t = target();
-    if (t || mode === 'mystery') game.shown = game.queue[0];
+    if (t || MODES[mode].daily) game.shown = game.queue[0];
     else {
       const rest = game.queue.filter(id => id !== game.shown);
       if (rest.length) game.shown = rest[Math.floor(Math.random() * rest.length)];
     }
     const c = byId.get(game.shown);
     $('guess').value = '';
-    say(mode === 'capitals' ? `The capital of ${inText(c)} is ${c.capital}. Type it, or press Next.`
+    say(mode === 'pinpoint' ? `Here is ${inText(c)}. Click it to finish.` : mode === 'capitals' ? `The capital of ${inText(c)} is ${c.capital}. Type it, or press Next.`
       : t ? `This is ${inText(c)}. Type it, or press Next.` : mode === 'mystery' ? `The mystery country is ${inText(c)}. Type it to finish.` : `This is ${inText(c)}. Type it to add it to your map.`, true);
     pinned = [];
-    save(); render(); reveal();
+    save(); render();
+    if (mode === 'pinpoint') { goTo(c); pinned = []; } else reveal();
     $('guess').focus({ preventScroll: true });
   };
   $('skip').onclick = () => {
-    if (practicing()) return nextMystery();
+    if (practicing()) return nextCountry();
     const seen = game.shown;
     game.shown = null;
     game.queue.push(game.queue.shift());
@@ -567,12 +598,12 @@
   $('where').onclick = () => { const t = target(); goTo(t); pinned = []; };
   $('give-up').onclick = () => {
     $('confirm').returnValue = 'no';
-    $('confirm-text').textContent = mode === 'mystery' ? `Your game ends here and the mystery country is shown.${game.practice ? '' : ' There is no score, and the next new country comes tomorrow.'}` : game.practice ? 'Your practice ends here, and every one you missed is shown on the map.'
+    $('confirm-text').textContent = MODES[mode].daily ? `Your game ends here and the answer is shown.${game.practice ? '' : ' There is no score, and the next new country comes tomorrow.'}` : game.practice ? 'Your practice ends here, and every one you missed is shown on the map.'
       : 'Your game ends here, your score goes on the leaderboard, and every one you missed is shown on the map.';
     $('confirm').showModal();
   };
   $('confirm').onclose = () => { if ($('confirm').returnValue === 'yes' && playing()) finish(); };
-  $('new').onclick = () => (practicing() ? nextMystery() : openStart());
+  $('new').onclick = () => (practicing() ? nextCountry() : openStart());
 
   // ---------- Clock ----------
   const elapsed = () => Math.max(0, (game.end || Date.now()) - game.start);
@@ -590,11 +621,11 @@
   const whyNot = e => (/^(the|Firestore) /.test(e.message) ? ` Reason: ${e.message}.` : ' Reason: no answer from the database. A connection problem or an ad blocker can cause this.');
   const boardNote = (rows, why, rule) => (why ? `The shared leaderboard could not be loaded, so ${rows.length ? 'these scores are from this device only' : 'only scores from this device are shown, and there are none yet'}.${why}`
     : (rows.length ? rule : 'No scores yet. Be the first!') + (Leaderboard.shared ? '' : ' Scores are saved on this device only for now.'));
-  const ruleOf = m => (m === 'mystery' ? 'Fewest guesses wins. Ties go to the fastest time.' : 'Most correct wins. Ties go to the fastest time.');
-  const scoreOf = (m, r) => (m === 'mystery' ? `${r.correct} ${r.correct === 1 ? 'guess' : 'guesses'}` : `${r.correct}/${totalOf(m)}`);
+  const ruleOf = m => (MODES[m].daily ? 'Fewest guesses wins. Ties go to the fastest time.' : 'Most correct wins. Ties go to the fastest time.');
+  const scoreOf = (m, r) => (MODES[m].daily ? `${r.correct} ${r.correct === 1 ? 'guess' : 'guesses'}` : `${r.correct}/${totalOf(m)}`);
   async function showBoard(box, m, rows) {
-    const h = document.createElement('h3'), note = document.createElement('p'), round = m === 'mystery';
-    h.textContent = round ? 'Today’s Mystery leaderboard' : `${MODES[m].title} leaderboard`;
+    const h = document.createElement('h3'), note = document.createElement('p');
+    h.textContent = `${MODES[m].daily ? 'Today’s ' : ''}${MODES[m].title} leaderboard`;
     note.className = 'note';
     note.textContent = 'Loading…';
     box.replaceChildren(h, note);
@@ -626,14 +657,14 @@
     game.end = Date.now();
     game.shown = null;
     pinned = [];
-    const { name, found, practice } = game, m = mode, ms = elapsed(), round = m === 'mystery', solved = !round || !game.queue.length, board = boardOf(m, game.day);
+    const { name, found, practice } = game, m = mode, ms = elapsed(), round = MODES[m].daily, solved = !round || !game.queue.length, board = boardOf(m, game.day);
     const n = solved ? found.length : 0, tries = `${n} ${n === 1 ? 'guess' : 'guesses'}`;
     if (round) {
       const c = byId.get(answerId());
-      say(solved ? `You found ${inText(c)} in ${tries}${practice ? '' : ` and ${time(ms)}`}.` : `The mystery country was ${inText(c)}.`, true);
+      say(solved ? `You found ${inText(c)} in ${tries}${practice ? '' : ` and ${time(ms)}`}.` : m === 'pinpoint' ? `There it is! ${c.name} is the pink one.` : `The mystery country was ${inText(c)}.`, true);
     } else say(`You named ${n} of ${totalOf(m)} ${MODES[m].noun}${practice ? ' in practice' : ` in ${time(ms)}`}.`, true);
     save(); render();
-    if (round) { pinned = [answerId()]; turnTo(byId.get(answerId())); }
+    if (round) { pinned = [answerId()]; if (m === 'mystery') turnTo(byId.get(answerId())); else if (!solved) goTo(byId.get(answerId())); }
     $('result-title').textContent = round ? (solved ? 'You found it!' : 'Better luck next time!') : n === totalOf(m) ? 'You named them all!' : `Well played, ${name}!`;
     $('result-text').textContent = $('message').textContent;
     $('result-place').textContent = practice ? 'Ready for the real thing? Turn practice off to get on the leaderboard.' : n ? 'Saving your score…' : round ? 'A new country arrives tomorrow. Practice has as many as you like.' : 'Get at least one right to join the leaderboard.';
@@ -657,8 +688,8 @@
   }
 
   // ---------- Leaderboard page ----------
-  // All games adds up to 100 points per game, so 500 in total. Mystery counts today's country.
-  const points = (m, r) => (m === 'mystery' ? Math.max(10, 105 - 5 * r.correct) : Math.max(1, Math.round(100 * r.correct / totalOf(m))));
+  // All games adds up to 100 points per game, so 600 in total. Mystery and Pinpoint count today's country.
+  const points = (m, r) => (MODES[m].daily ? Math.max(10, 105 - 5 * r.correct) : Math.max(1, Math.round(100 * r.correct / totalOf(m))));
   function combine(lists) {
     const players = new Map();
     for (const [m, rows] of lists) for (const r of rows) {
@@ -708,7 +739,7 @@
     const big = r => (all ? `${r.total} ${r.total === 1 ? 'point' : 'points'}` : scoreOf(m, r));
     const el = (tag, cls, text = '') => { const x = document.createElement(tag); x.className = cls; x.textContent = text; return x; };
     const face = r => { const f = el('span', 'face'); f.innerHTML = Avatar.svg(isMe(r) && !r.avatar ? Settings.get('avatar') : r.avatar, r.name); return f; };
-    $('standing').textContent = at < 0 ? '' : `You are number ${at + 1} ${all ? 'across all games' : m === 'mystery' ? 'in Mystery today' : `in ${MODES[m].title}`}.`;
+    $('standing').textContent = at < 0 ? '' : `You are number ${at + 1} ${all ? 'across all games' : MODES[m].daily ? `in ${MODES[m].title} today` : `in ${MODES[m].title}`}.`;
     $('podium').replaceChildren(...rows.slice(0, 3).map((r, i) => {
       const li = el('li', `p${i + 1}`), step = el('div', 'step', i + 1);
       li.append(face(r), el('b', '', r.name), el('span', 'big', big(r)), step);
@@ -726,7 +757,7 @@
       return li;
     }));
     $('ranking').classList.toggle('all', all);
-    $('ranks-note').textContent = boardNote(rows, why, all ? 'Every game is worth up to 100 points: the share you found, or in Mystery 100 for one guess and 5 less for each extra. Mystery counts today’s country only. Ties go to the fastest total time.' : ruleOf(m));
+    $('ranks-note').textContent = boardNote(rows, why, all ? 'Every game is worth up to 100 points: the share you found, or in Mystery and Pinpoint 100 for one guess and 5 less for each extra. Those two count today’s country only. Ties go to the fastest total time.' : ruleOf(m));
   }
   $('open-ranks').onclick = $('see-ranks').onclick = () => { Sound.play('tap'); showRanks(); scrollTo(0, 0); };
   $('ranks-back').onclick = () => showHome();
@@ -750,9 +781,9 @@
     Sound.home(true);
     const busy = playing(), mine = best();
     for (const card of document.querySelectorAll('.card')) {
-      const m = card.dataset.game, b = mine[m], round = m === 'mystery', active = busy && m === mode;
+      const m = card.dataset.game, b = mine[m], round = MODES[m].daily, active = busy && m === mode;
       card.disabled = busy && !active;
-      card.querySelector('.badge').textContent = active ? 'Keep playing' : round && playedToday() ? 'Played today' : round ? 'New every day' : b ? `Your best ${b} / ${totalOf(m)}` : `${totalOf(m)} to find`;
+      card.querySelector('.badge').textContent = active ? 'Keep playing' : round && playedToday(m) ? 'Played today' : round ? 'New every day' : b ? `Your best ${b} / ${totalOf(m)}` : `${totalOf(m)} to find`;
     }
     $('resume').hidden = !busy;
     if (busy) $('resume').textContent = `Back to your ${MODES[mode].title} game`;
@@ -768,11 +799,11 @@
     render(); fit();
   }
   function startNote() {
-    const practice = $('practice').checked, done = chosen === 'mystery' && !practice && playedToday();
+    const practice = $('practice').checked, daily = MODES[chosen].daily, done = daily && !practice && playedToday(chosen);
     $('go').disabled = done;
-    $('start-note').textContent = done ? 'You have already played today’s mystery country. Come back tomorrow, or turn on Practice mode for a random one.'
+    $('start-note').textContent = done ? 'You have already played today’s country. Come back tomorrow, or turn on Practice mode for a random one.'
       : practice ? 'Take your time. You can play one game at a time.'
-      : chosen === 'mystery' ? 'One hidden country a day, the same for everyone. The clock starts right away and you can play one game at a time.'
+      : daily ? 'One country a day, the same for everyone. The clock starts right away and you can play one game at a time.'
       : 'The clock starts right away and keeps running until you finish or give up. You can play one game at a time.';
   }
   function openStart(m = mode) {
@@ -800,10 +831,11 @@
     if (other.start && !other.over && other.start !== game.start) return location.reload();
     mode = m;
     game = { mode, name, practice, shown: null, start: Date.now(), end: 0, over: false, found: [], queue: everyone(mode) };
-    if (mode === 'mystery') {
+    lastPick = 0;
+    if (MODES[mode].daily) {
       game.day = today();
-      game.queue = [practice ? mysteryPractice() : mysteryOf(game.day)];
-      if (!practice) store('worldale-mystery-day', game.day);
+      game.queue = [practice ? practiceOf(mode) : dailyOf(mode, game.day)];
+      if (!practice) store(`worldale-${mode}-day`, game.day);
       spin = { lon: 15, lat: 20, zoom: 1 };
     }
     pinned = [];
@@ -814,9 +846,9 @@
     Sound.play('start');
     $('guess').focus({ preventScroll: true });
   }
-  // In Mystery practice, one press brings the next country without the start screen.
-  const practicing = () => mode === 'mystery' && game.practice;
-  const nextMystery = () => { begin('mystery', game.name, true); say('A new mystery country is waiting. Good luck!', true); };
+  // In daily games, practice is endless: one press brings the next country without the start screen.
+  const practicing = () => !!MODES[mode].daily && game.practice;
+  const nextCountry = () => { begin(mode, game.name, true); if (mode === 'mystery') say('A new mystery country is waiting. Good luck!', true); };
   $('start-form').onsubmit = e => {
     e.preventDefault();
     const name = tidy($('name').value);
@@ -882,8 +914,41 @@
   }
   const local = e => { const r = map.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const spread = () => { const [p, q] = [...pointers.values()]; return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 }; };
+  // ---------- Pinpoint: clicking a country ----------
+  const byPath = new Map(countries.map(c => [c.path, c]));
+  let press = null, lastPick = 0;
+  function countryAt(e) {
+    const [x, y] = local(e), reach = e.pointerType === 'touch' ? 15 : 8;
+    // A dot that was really hit first, then the land under the pointer, then whatever is nearest for a near miss.
+    let near = null, best = reach;
+    for (const c of countries) {
+      if (c.size * view.k >= 9) continue;
+      const d = Math.hypot(c.at[0] * view.k + view.x - x, c.at[1] * view.k + view.y - y);
+      if (d <= best) { best = d; near = c; }
+    }
+    const under = (dx, dy) => document.elementFromPoint(e.clientX + dx, e.clientY + dy);
+    const hit = under(0, 0), land = byPath.get(hit);
+    // Close to both a dot and a bigger country's own center, the nearer one wins.
+    const middle = land ? Math.hypot(land.at[0] * view.k + view.x - x, land.at[1] * view.k + view.y - y) : Infinity;
+    if (near && best <= (e.pointerType === 'touch' ? 9 : 6) && best <= middle) return near;
+    if (byPath.has(hit)) return byPath.get(hit);
+    if (near) return near;
+    if (hit?.classList.contains('other')) return 'other';
+    for (const r of [4, reach]) for (let i = 0; i < 8; i++) { const c = byPath.get(under(r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4))); if (c) return c; }
+    return null;
+  }
+  function pick(e) {
+    if (Date.now() - lastPick < 500) return; // a double click is one guess
+    const c = countryAt(e);
+    if (!c) return say('That’s open water. Click on a country.', true);
+    if (c === 'other') return say('That’s a territory, not one of the 197 countries. Try another spot.', true);
+    if (game.found.includes(c.id)) { pinned = [c.id]; redraw(); return say(`You already tried ${inText(c)}.`, true); }
+    lastPick = Date.now();
+    guessDaily(c);
+  }
   map.addEventListener('pointerdown', e => {
     if (e.target.closest('#zoom')) return;
+    press = pointers.size || e.button ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
     cancelAnimationFrame(anim);
     moving = false;
     map.setPointerCapture(e.pointerId);
@@ -892,6 +957,7 @@
   });
   map.addEventListener('pointermove', e => {
     if (!pointers.has(e.pointerId)) return;
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > (e.pointerType === 'touch' ? 10 : 5)) press = null; // dragging, not clicking
     const now = local(e);
     if (pointers.size === 1) {
       const was = pointers.get(e.pointerId);
@@ -906,8 +972,11 @@
     }
   });
   for (const type of ['pointerup', 'pointercancel']) map.addEventListener(type, e => {
+    const clicked = type === 'pointerup' && press?.id === e.pointerId;
     pointers.delete(e.pointerId);
     if (!pointers.size) { map.classList.remove('dragging'); redraw(); }
+    if (clicked && mode === 'pinpoint' && playing()) pick(e);
+    press = null;
   });
   map.addEventListener('wheel', e => {
     e.preventDefault();

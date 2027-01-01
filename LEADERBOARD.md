@@ -15,5 +15,5 @@ The project ID is public by design. The rules only let the game read scores and 
 
 ## Good to know
 
-* To remove a score, delete its document in the Firebase console under `scores_countries`, `scores_flags`, `scores_capitals`, `scores_shapes` or `scores_mystery_` followed by the date.
+* To remove a score, delete its document in the Firebase console under `scores_countries`, `scores_flags`, `scores_capitals`, `scores_shapes` or `scores_mystery_` followed by the date. Pinpoint shares that last kind, with 50 years added: its scores for 1 January 2027 are in `scores_mystery_20770101`.
 * The game runs in the player's browser, so a determined person could still send a fake score. The rules block impossible ones, such as more than 197 correct or two answers a second.

@@ -1,12 +1,13 @@
 # Worldale
 
-Five separate timed games about the countries of the world. Enter a name, pick a game and climb its leaderboard. Each correct answer lights up in its continent's color and gets labeled on the map.
+Six separate timed games about the countries of the world. Enter a name, pick a game and climb its leaderboard. Each correct answer lights up in its continent's color and gets labeled on the map.
 
 * **Countries**: name every country in the world
 * **Flags**: name the country for each flag
 * **Capitals**: name each capital city
 * **Shapes**: name the country from its outline (168 countries, without the smallest ones)
 * **Mystery**: find the hidden country of the day on a globe, guided by how hot or cold each guess is
+* **Pinpoint**: click where the named country of the day is on the map, with the distance and a heat color for each miss
 
 Play: https://onthir.github.io/worldale/
 

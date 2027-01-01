@@ -1,4 +1,4 @@
-// Leaderboards: most correct answers first, then the fastest time. In Mystery, "correct" is the number of guesses and fewer is better.
+// Leaderboards: most correct answers first, then the fastest time. In the daily games, "correct" is the number of guesses and fewer is better.
 // Shared through Firestore when config.js names a project, otherwise kept on this device.
 {
   const project = window.WORLDALE?.project || '';
